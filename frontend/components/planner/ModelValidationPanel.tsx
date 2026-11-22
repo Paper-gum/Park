@@ -35,6 +35,9 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
         <a href={SOURCES.weather} target="_blank" rel="noreferrer">
           기상 예보 (Open-Meteo) <ArrowUpRight size={13} aria-hidden="true" />
         </a>
+        <a href={SOURCES.seoulParking} target="_blank" rel="noreferrer">
+          서울시설공단 공영주차장 시간별 이용현황 <ArrowUpRight size={13} aria-hidden="true" />
+        </a>
       </div>
 
       {quality && (

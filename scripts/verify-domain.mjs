@@ -16,6 +16,7 @@ import {
   remainingSpots,
 } from '../frontend/domain/congestion.ts';
 import { calculateParkingFee } from '../frontend/domain/parkingFee.ts';
+import { calculateTransferLotFee, recommendTransferLots } from '../frontend/domain/transferParking.ts';
 import { ParkingCongestionModel } from '../frontend/services/parkingModel.ts';
 import { ParkingMemoStore } from '../frontend/services/storage.ts';
 
@@ -171,6 +172,78 @@ test('Model: handles empty dataset gracefully without throwing', () => {
   const emptyModel = new ParkingCongestionModel([]);
   assert.equal(emptyModel.predictHour(14, { date: '2026-11-27', phase: 'none', audience: null, temperature: null, rain: null }), null);
   assert.equal(emptyModel.validate().cv5.mae, null);
+});
+
+// 6. Cross-agency Park & Ride Transfer Parking tests
+test('TransferParking: calculates official Seoul public parking fees, 50% transit discount, and daily cap', () => {
+  const cheonho4h = calculateTransferLotFee({
+    minutes: 240,
+    feePer5Min: 360,
+    dailyCap: 25900,
+    applyTransitDiscount: true,
+    transitDiscountEligible: true,
+  });
+  assert.equal(cheonho4h.regularFee, 17280);
+  assert.equal(cheonho4h.finalFee, 8640);
+  assert.equal(cheonho4h.discountApplied, true);
+
+  const cheonhoLongCap = calculateTransferLotFee({
+    minutes: 1400,
+    feePer5Min: 360,
+    dailyCap: 25900,
+    applyTransitDiscount: true,
+    transitDiscountEligible: true,
+  });
+  assert.equal(cheonhoLongCap.regularFee, 25900);
+  assert.equal(cheonhoLongCap.finalFee, 25900);
+
+  const jamsil4h = calculateTransferLotFee({
+    minutes: 240,
+    feePer5Min: 440,
+    dailyCap: 31600,
+    applyTransitDiscount: true,
+    transitDiscountEligible: false,
+  });
+  assert.equal(jamsil4h.regularFee, 21120);
+  assert.equal(jamsil4h.finalFee, 21120);
+  assert.equal(jamsil4h.discountApplied, false);
+});
+
+test('TransferParking: loads transfer-parking.json and ranks outflow-favorable transfer lots for weekend concert hours', () => {
+  const transferJson = JSON.parse(
+    fs.readFileSync(new URL('../frontend/public/data/transfer-parking.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(transferJson.lots.length, 4);
+  assert.equal(transferJson.overlapSummary.overflowDays, 11);
+
+  const ranked = recommendTransferLots({
+    dataset: transferJson,
+    isWeekendOrHoliday: true,
+    targetHour: 16,
+    visitMinutes: 240,
+    applyTransitDiscount: true,
+    preferMongchon: false,
+  });
+  assert.equal(ranked.length, 4);
+  assert.equal(ranked[0].lot.id, 'cheonho');
+  assert.equal(ranked[0].flow.tone, 'smooth');
+  assert.ok(ranked[0].flow.net < 0);
+  assert.ok(ranked[0].savingsVsPark > 0);
+  assert.equal(ranked[0].route.station, '올림픽공원역 (5호선)');
+
+  const jamsilRec = ranked.find(item => item.lot.id === 'jamsil');
+  assert.ok(jamsilRec);
+  assert.equal(jamsilRec.fee.discountApplied, false);
+
+  const mongchonRanked = recommendTransferLots({
+    dataset: transferJson,
+    isWeekendOrHoliday: true,
+    targetHour: 16,
+    visitMinutes: 240,
+    applyTransitDiscount: true,
+    preferMongchon: true,
+  });
+  assert.equal(mongchonRanked[0].route.station, '몽촌토성역 (8호선)');
 });
 
 console.log(`\nAll ${passed} tests passed.`);

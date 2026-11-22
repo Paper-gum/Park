@@ -1,4 +1,5 @@
 import { API_ENDPOINTS, dataFileUrl } from '../domain/constants';
+import type { TransferParkingDataset } from '../domain/transferParking';
 import type { HistoryRow } from './parkingModel';
 
 export interface OfficialEvent {
@@ -93,6 +94,12 @@ export const parkApi = Object.freeze({
   async fetchEventSchedule(signal?: AbortSignal): Promise<EventScheduleDataset> {
     const data = await fetchJson<EventScheduleDataset>(dataFileUrl('events.json'), signal);
     if (!Array.isArray(data?.events)) throw new Error('No event rows');
+    return data;
+  },
+
+  async fetchTransferParking(signal?: AbortSignal): Promise<TransferParkingDataset> {
+    const data = await fetchJson<TransferParkingDataset>(dataFileUrl('transfer-parking.json'), signal);
+    if (!Array.isArray(data?.lots) || !data.lots.length) throw new Error('No transfer parking rows');
     return data;
   },
 });

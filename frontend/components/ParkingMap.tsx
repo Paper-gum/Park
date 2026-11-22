@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, ArrowUpRight, Compass, Info, MapPin, Navigation } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Compass, Info, MapPin, Navigation, TrainFront } from 'lucide-react';
 import { formatClock, formatNumber } from '../domain/calendar';
 import {
   CAPACITY,
@@ -76,6 +76,24 @@ export function ParkingMap({ live, selectedZoneId, onSelectZone, onOpenPlanner }
           </div>
         </div>
       </section>
+
+      {badge && (badge.tone === 'busy' || badge.tone === 'full') && (
+        <div className="transfer-alert-bar" role="region" aria-label="혼잡 시 공영주차장 환승 안내">
+          <span className="transfer-alert-text">
+            <TrainFront size={15} aria-hidden="true" />
+            <span>
+              공원 혼잡 시 대안: <strong>천호역(1,431면)·복정역·수서역</strong> 등 인근 환승 공영주차장
+            </span>
+          </span>
+          <button
+            type="button"
+            className="transfer-alert-btn"
+            onClick={() => onOpenPlanner(activeZone.plannerVenue)}
+          >
+            혼잡 예측 · 환승 비교 보기 <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <section className="quick-dest-bar" aria-label="목적지 빠른 선택">
         <span className="quick-dest-label"><Compass size={15} aria-hidden="true" /> 어디로 가시나요?</span>

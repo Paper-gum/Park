@@ -9,6 +9,8 @@ export const SOURCES = Object.freeze({
   map: 'https://www.ksponco.or.kr/olympicpark/map?mid=a20102000000',
   fees: 'https://www.ksponco.or.kr/olympicpark/board.es?act=view&bid=0045&list_no=84077&mid=a20601000000',
   weather: 'https://open-meteo.com/en/docs',
+  seoulParking: 'https://www.sisul.or.kr/open_content/parking/',
+  seoulParkingData: 'https://www.data.go.kr/',
 });
 
 export const API_ENDPOINTS = Object.freeze({

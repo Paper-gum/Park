@@ -13,6 +13,7 @@ import type { ParkDatasetsState } from '../hooks/useParkDatasets';
 import type { WeatherForecastState } from '../hooks/useWeatherForecast';
 import { VisitConditionBar } from './planner/VisitConditionBar';
 import { ForecastChartPanel } from './planner/ForecastChartPanel';
+import { TransferParkingPanel } from './planner/TransferParkingPanel';
 import { ModelValidationPanel } from './planner/ModelValidationPanel';
 
 export interface PlannerPrefill {
@@ -33,7 +34,7 @@ export default function CongestionPlanner({
   prefill,
   onOpenMapZone,
 }: CongestionPlannerProps) {
-  const { history, historyError, schedule, scheduleError, upcomingEvents, model } = datasets;
+  const { history, historyError, schedule, scheduleError, transferParking, upcomingEvents, model } = datasets;
   const today = koreaDate();
 
   const [date, setDate] = useState(today);
@@ -326,6 +327,17 @@ export default function CongestionPlanner({
           <p><a href={SOURCES.parkHours} target="_blank" rel="noreferrer">정규 출차</a> · 동2문 24시간 · 북2·남2문 22:30까지</p>
         </article>
       </section>
+
+      <TransferParkingPanel
+        dataset={transferParking}
+        date={date}
+        dateIsHoliday={dateIsHoliday}
+        targetHour={hasEvent && arrivalPlan.best ? Number(arrivalPlan.best.time.slice(0, 2)) : (visitPeak?.hour ?? 15)}
+        defaultStayHours={hasEvent && validWindow ? Math.max(3, Math.min(6, Math.round((endMinute - startMinute + 90) / 60))) : 4}
+        peakRatio={peakBadge?.ratio ?? 0}
+        venueName={venue?.name ?? manualVenue}
+        hasEvent={hasEvent}
+      />
 
       <ModelValidationPanel model={model} />
     </div>

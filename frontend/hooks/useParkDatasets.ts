@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { koreaDate } from '../domain/calendar';
+import type { TransferParkingDataset } from '../domain/transferParking';
 import { parkApi } from '../services/apiClient';
 import type { EventScheduleDataset, HistoryDataset, OfficialEvent } from '../services/apiClient';
 import { ParkingCongestionModel } from '../services/parkingModel';
@@ -9,6 +10,7 @@ export interface ParkDatasetsState {
   readonly historyError: boolean;
   readonly schedule: EventScheduleDataset | null;
   readonly scheduleError: boolean;
+  readonly transferParking: TransferParkingDataset | null;
   readonly upcomingEvents: readonly OfficialEvent[];
   readonly model: ParkingCongestionModel | null;
 }
@@ -18,6 +20,7 @@ export function useParkDatasets(): ParkDatasetsState {
   const [historyError, setHistoryError] = useState(false);
   const [schedule, setSchedule] = useState<EventScheduleDataset | null>(null);
   const [scheduleError, setScheduleError] = useState(false);
+  const [transferParking, setTransferParking] = useState<TransferParkingDataset | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +42,15 @@ export function useParkDatasets(): ParkDatasetsState {
         if (!controller.signal.aborted) setScheduleError(true);
       });
 
+    parkApi
+      .fetchTransferParking(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) setTransferParking(data);
+      })
+      .catch(() => {
+        // Optional cross-agency dataset; keep core planner functional if unavailable
+      });
+
     return () => controller.abort();
   }, []);
 
@@ -53,5 +65,5 @@ export function useParkDatasets(): ParkDatasetsState {
 
   const model = useMemo(() => (history ? new ParkingCongestionModel(history.rows) : null), [history]);
 
-  return { history, historyError, schedule, scheduleError, upcomingEvents, model };
+  return { history, historyError, schedule, scheduleError, transferParking, upcomingEvents, model };
 }
