@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { formatNumber, hourLabel, isKoreaHoliday, koreaDate, parseTimeToMinutes } from '../domain/calendar';
-import { CAPACITY, matchVenue, SOURCES, VENUES } from '../domain/constants';
+import { CAPACITY, matchVenue, SOURCES, VENUES, type VenueInfo } from '../domain/constants';
 import {
   buildArrivalPlan,
   buildDeparturePlan,
   classifyCongestion,
+  type CongestionStatus,
+  evaluateDelayedDepartureFee,
   findPeakPoint,
   formatRemainingSpots,
 } from '../domain/congestion';
@@ -170,6 +172,60 @@ export default function CongestionPlanner({
   const focusBadge = focusPoint ? classifyCongestion(focusPoint.cars, CAPACITY.parkTotal) : null;
   const peakBadge = visitPeak && visitPeak.cars !== null ? classifyCongestion(visitPeak.cars, CAPACITY.parkTotal) : null;
 
+  const eventBadges = useMemo(() => {
+    const badges = new Map<string, CongestionStatus>();
+    if (!model) return badges;
+    for (const event of upcomingEvents) {
+      const previewDate = event.startDate >= today ? event.startDate : today;
+      const venues = new Set<VenueInfo>();
+      const primaryVenue = matchVenue(event.venue);
+      if (primaryVenue) venues.add(primaryVenue);
+      for (const other of upcomingEvents) {
+        if (other.id !== event.id && previewDate >= other.startDate && previewDate <= other.endDate) {
+          const otherVenue = matchVenue(other.venue);
+          if (otherVenue) venues.add(otherVenue);
+        }
+      }
+      const combined = [...venues].reduce((sum, item) => sum + item.typicalAudience, 0);
+      const previewAudience = combined > 0 ? combined : null;
+      const holiday = isKoreaHoliday(previewDate);
+      let maxCars = -1;
+      for (const hour of [17, 18, 19, 20]) {
+        const pred = model.predictHour(hour, {
+          date: previewDate,
+          phase: hour < 19 ? 'before' : 'during',
+          audience: previewAudience,
+          temperature: null,
+          rain: null,
+          holiday,
+        });
+        if (pred && pred.cars > maxCars) maxCars = pred.cars;
+      }
+      if (maxCars >= 0) {
+        badges.set(event.id, classifyCongestion(maxCars, CAPACITY.parkTotal));
+      }
+    }
+    return badges;
+  }, [model, upcomingEvents, today]);
+
+  const departureFeeImpact = useMemo(() => {
+    if (
+      !hasEvent ||
+      !arrivalPlan.best ||
+      departurePlan.options.length < 2 ||
+      !departurePlan.best ||
+      departurePlan.best.offset <= 0
+    ) {
+      return null;
+    }
+    return evaluateDelayedDepartureFee({
+      date,
+      entryTime: arrivalPlan.best.time,
+      immediateOption: departurePlan.options[0],
+      delayedOption: departurePlan.best,
+    });
+  }, [hasEvent, arrivalPlan.best, departurePlan.options, departurePlan.best, date]);
+
   function handleSelectEvent(id: string) {
     setEventId(id);
     setAudience('');
@@ -192,6 +248,7 @@ export default function CongestionPlanner({
 
       <VisitConditionBar
         upcomingEvents={upcomingEvents}
+        eventBadges={eventBadges}
         schedule={schedule}
         scheduleError={scheduleError}
         activeEvent={activeEvent}
@@ -322,6 +379,13 @@ export default function CongestionPlanner({
             </ul>
           ) : (
             <p>비교 가능한 시간대 없음</p>
+          )}
+          {departureFeeImpact && (
+            <p className="fee-impact-note" data-free={departureFeeImpact.alreadyCapped}>
+              {departureFeeImpact.alreadyCapped
+                ? `소형 ${departureFeeImpact.entryTime} 입차 기준: ${departureFeeImpact.immediateTime} 이미 일 상한(${formatNumber(departureFeeImpact.immediateFee)}원) 도달 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 0원`
+                : `소형 ${departureFeeImpact.entryTime} 입차 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 +${formatNumber(departureFeeImpact.extraFee)}원 (예상 총 ${formatNumber(departureFeeImpact.delayedFee)}원)`}
+            </p>
           )}
           <p>공원 전체 잔여 추정 · 출차 대기시간 미제공</p>
           <p><a href={SOURCES.parkHours} target="_blank" rel="noreferrer">정규 출차</a> · 동2문 24시간 · 북2·남2문 22:30까지</p>

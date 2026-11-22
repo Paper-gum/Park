@@ -30,6 +30,12 @@ export const eventLink = (id: string) =>
 
 export const dataFileUrl = (name: string) => `${import.meta.env.BASE_URL}data/${name}`;
 
+export const naverMapSearchUrl = (query: string) =>
+  `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
+
+export const kakaoMapSearchUrl = (query: string) =>
+  `https://map.kakao.com/?q=${encodeURIComponent(query)}`;
+
 export interface VenueInfo {
   readonly name: string;
   readonly area: string;

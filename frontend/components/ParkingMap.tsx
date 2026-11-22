@@ -5,7 +5,9 @@ import {
   CAPACITY,
   findParkingZone,
   GATES,
+  kakaoMapSearchUrl,
   MAP_QUICK_DESTINATIONS,
+  naverMapSearchUrl,
   PARKING_ZONES,
   SOURCES,
 } from '../domain/constants';
@@ -202,6 +204,24 @@ export function ParkingMap({ live, selectedZoneId, onSelectZone, onOpenPlanner }
             <button type="button" className="primary zone-cta" onClick={() => onOpenPlanner(activeZone.plannerVenue)}>
               {activeZone.plannerVenue} 혼잡도 예측 보기 <ArrowRight size={15} aria-hidden="true" />
             </button>
+            {(() => {
+              const navQuery =
+                activeZone.id === 'SOMA'
+                  ? '소마미술관 주차장'
+                  : activeZone.id === 'GREEN'
+                    ? '올림픽공원 남4문 주차장'
+                    : `올림픽공원 ${activeGate.name} 주차장`;
+              return (
+                <div className="map-nav-links" aria-label="지도 앱 길찾기">
+                  <a href={naverMapSearchUrl(navQuery)} target="_blank" rel="noreferrer">
+                    네이버지도 <ArrowUpRight size={13} aria-hidden="true" />
+                  </a>
+                  <a href={kakaoMapSearchUrl(navQuery)} target="_blank" rel="noreferrer">
+                    카카오맵 <ArrowUpRight size={13} aria-hidden="true" />
+                  </a>
+                </div>
+              );
+            })()}
             <p className="api-limit-note">
               <Info size={13} aria-hidden="true" />
               <span>공식 실시간 API가 동2·남2·북2문 전체 합계(<code>parking_sum</code>)만 제공해 구역별 실시간 잔여 면수는 개별 표시되지 않습니다.</span>

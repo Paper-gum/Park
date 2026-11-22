@@ -1,5 +1,6 @@
 import { CAPACITY } from './constants.ts';
-import { formatNumber } from './calendar.ts';
+import { formatNumber, parseKoreaDateTime } from './calendar.ts';
+import { calculateParkingFee, type VehicleType } from './parkingFee.ts';
 
 export type CongestionTone = 'smooth' | 'normal' | 'busy' | 'full';
 
@@ -113,4 +114,57 @@ export function findPeakPoint(
     (best, item) => (!best || item.cars! > best.cars! ? item : best),
     null,
   );
+}
+
+export interface DepartureFeeImpact {
+  readonly entryTime: string;
+  readonly immediateTime: string;
+  readonly delayedTime: string;
+  readonly immediateFee: number;
+  readonly delayedFee: number;
+  readonly extraFee: number;
+  readonly alreadyCapped: boolean;
+  readonly extraSpots: number;
+}
+
+export function evaluateDelayedDepartureFee({
+  date,
+  entryTime,
+  immediateOption,
+  delayedOption,
+  vehicle = 'small',
+  halfDiscount = false,
+}: {
+  readonly date: string;
+  readonly entryTime: string;
+  readonly immediateOption: DepartureOption;
+  readonly delayedOption: DepartureOption;
+  readonly vehicle?: VehicleType;
+  readonly halfDiscount?: boolean;
+}): DepartureFeeImpact | null {
+  if (delayedOption.offset <= immediateOption.offset) return null;
+  const entryTs = parseKoreaDateTime(`${date}T${entryTime}`);
+  const immExitTs = parseKoreaDateTime(`${date}T${immediateOption.time}`);
+  const delExitTs = parseKoreaDateTime(`${date}T${delayedOption.time}`);
+  if (!Number.isFinite(entryTs) || !Number.isFinite(immExitTs) || !Number.isFinite(delExitTs)) {
+    return null;
+  }
+  if (immExitTs <= entryTs || delExitTs <= immExitTs) return null;
+
+  const immediate = calculateParkingFee({ entryTs, exitTs: immExitTs, vehicle, halfDiscount });
+  const delayed = calculateParkingFee({ entryTs, exitTs: delExitTs, vehicle, halfDiscount });
+  const extraFee = Math.max(0, delayed.fee - immediate.fee);
+  const alreadyCapped = extraFee === 0 && immediate.fee > 0;
+  const extraSpots = Math.max(0, delayedOption.available - immediateOption.available);
+
+  return {
+    entryTime,
+    immediateTime: immediateOption.time,
+    delayedTime: delayedOption.time,
+    immediateFee: immediate.fee,
+    delayedFee: delayed.fee,
+    extraFee,
+    alreadyCapped,
+    extraSpots,
+  };
 }

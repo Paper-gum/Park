@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Info, TrainFront } from 'lucide-react';
 import { formatNumber, hourLabel, isWeekendDay } from '../../domain/calendar';
-import { SOURCES } from '../../domain/constants';
+import { kakaoMapSearchUrl, naverMapSearchUrl, SOURCES } from '../../domain/constants';
 import {
   recommendTransferLots,
   shouldHighlightTransfer,
@@ -182,6 +182,15 @@ export function TransferParkingPanel({
                       ? '공원 소형과 동일'
                       : `공원 대비 +${formatNumber(Math.abs(item.savingsVsPark))}원`}
                 </span>
+              </div>
+
+              <div className="transfer-nav-links" aria-label={`${item.lot.name} 지도 앱 길찾기`}>
+                <a href={naverMapSearchUrl(item.lot.name)} target="_blank" rel="noreferrer">
+                  네이버지도 <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+                <a href={kakaoMapSearchUrl(item.lot.name)} target="_blank" rel="noreferrer">
+                  카카오맵 <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
               </div>
             </article>
           );

@@ -1,5 +1,6 @@
 import { ArrowUpRight, ChevronDown, ChevronUp, CloudSun, SlidersHorizontal } from 'lucide-react';
 import { formatNumber, koreaDate, shortDate } from '../../domain/calendar';
+import type { CongestionStatus } from '../../domain/congestion';
 import { eventLink, SOURCES, VENUES } from '../../domain/constants';
 import type { VenueInfo } from '../../domain/constants';
 import type { EventScheduleDataset, OfficialEvent } from '../../services/apiClient';
@@ -11,6 +12,7 @@ function shortenTitle(title: string) {
 
 interface VisitConditionBarProps {
   readonly upcomingEvents: readonly OfficialEvent[];
+  readonly eventBadges: ReadonlyMap<string, CongestionStatus>;
   readonly schedule: EventScheduleDataset | null;
   readonly scheduleError: boolean;
   readonly activeEvent: OfficialEvent | undefined;
@@ -46,7 +48,7 @@ interface VisitConditionBarProps {
 
 export function VisitConditionBar(props: VisitConditionBarProps) {
   const {
-    upcomingEvents, schedule, scheduleError, activeEvent, sameDayEvents, eventId, onSelectEvent,
+    upcomingEvents, eventBadges, schedule, scheduleError, activeEvent, sameDayEvents, eventId, onSelectEvent,
     date, today, dateIsHoliday, onChangeDate, weatherMode, onChangeWeatherMode, weatherText,
     showAdvanced, onToggleAdvanced, manualVenue, onChangeManualVenue, manualEvent, onChangeManualEvent,
     hasEvent, start, onChangeStart, end, onChangeEnd, validWindow, audience, onChangeAudience,
@@ -67,18 +69,26 @@ export function VisitConditionBar(props: VisitConditionBarProps) {
             </span>
           </div>
           <div className="event-chips">
-            {upcomingEvents.map(event => (
-              <button
-                key={event.id}
-                type="button"
-                className="event-chip"
-                aria-pressed={eventId === event.id}
-                onClick={() => onSelectEvent(event.id)}
-              >
-                <strong>{shortDate(event.startDate)}</strong>
-                <span>{shortenTitle(event.title)}</span>
-              </button>
-            ))}
+            {upcomingEvents.map(event => {
+              const chipBadge = eventBadges.get(event.id);
+              return (
+                <button
+                  key={event.id}
+                  type="button"
+                  className="event-chip"
+                  aria-pressed={eventId === event.id}
+                  onClick={() => onSelectEvent(event.id)}
+                >
+                  <strong>{shortDate(event.startDate)}</strong>
+                  <span>{shortenTitle(event.title)}</span>
+                  {chipBadge && (
+                    <em className={`chip-tone ${chipBadge.tone}`}>
+                      {chipBadge.tone === 'full' ? '만차' : chipBadge.label}
+                    </em>
+                  )}
+                </button>
+              );
+            })}
             <button
               type="button"
               className="event-chip manual"

@@ -7,11 +7,20 @@ import {
   parseKoreaDateTime,
   parseTimeToMinutes,
 } from '../frontend/domain/calendar.ts';
-import { CAPACITY, findParkingZone, GATES, matchVenue, PARKING_ZONES } from '../frontend/domain/constants.ts';
+import {
+  CAPACITY,
+  findParkingZone,
+  GATES,
+  kakaoMapSearchUrl,
+  matchVenue,
+  naverMapSearchUrl,
+  PARKING_ZONES,
+} from '../frontend/domain/constants.ts';
 import {
   buildArrivalPlan,
   buildDeparturePlan,
   classifyCongestion,
+  evaluateDelayedDepartureFee,
   findPeakPoint,
   remainingSpots,
 } from '../frontend/domain/congestion.ts';
@@ -244,6 +253,44 @@ test('TransferParking: loads transfer-parking.json and ranks outflow-favorable t
     preferMongchon: true,
   });
   assert.equal(mongchonRanked[0].route.station, '몽촌토성역 (8호선)');
+});
+
+// 7. Delayed departure fee delta & map search link tests
+test('DepartureFee: detects 0 KRW extra fee when already at daily cap and computes delta otherwise', () => {
+  const capped = evaluateDelayedDepartureFee({
+    date: '2026-11-27',
+    entryTime: '16:00',
+    immediateOption: { offset: 0, label: '종료 직후', time: '22:00', cars: 2500, available: 300 },
+    delayedOption: { offset: 1, label: '+1시간', time: '23:00', cars: 2200, available: 600 },
+  });
+  assert.ok(capped);
+  assert.equal(capped.immediateFee, 20000);
+  assert.equal(capped.delayedFee, 20000);
+  assert.equal(capped.extraFee, 0);
+  assert.equal(capped.alreadyCapped, true);
+  assert.equal(capped.extraSpots, 300);
+
+  const uncapped = evaluateDelayedDepartureFee({
+    date: '2026-11-27',
+    entryTime: '18:00',
+    immediateOption: { offset: 0, label: '종료 직후', time: '21:00', cars: 2400, available: 400 },
+    delayedOption: { offset: 1, label: '+1시간', time: '22:00', cars: 2100, available: 700 },
+  });
+  assert.ok(uncapped);
+  assert.equal(uncapped.extraFee, 3600);
+  assert.equal(uncapped.alreadyCapped, false);
+});
+
+test('MapLinks: builds valid encoded Naver Map and Kakao Map search URLs', () => {
+  const gateNaver = naverMapSearchUrl('올림픽공원 북2문 주차장');
+  const gateKakao = kakaoMapSearchUrl('올림픽공원 북2문 주차장');
+  const cheonhoNaver = naverMapSearchUrl('천호역 공영주차장');
+  const cheonhoKakao = kakaoMapSearchUrl('천호역 공영주차장');
+
+  assert.equal(gateNaver, 'https://map.naver.com/p/search/%EC%98%AC%EB%A6%BC%ED%94%BD%EA%B3%B5%EC%9B%90%20%EB%B6%812%EB%AC%B8%20%EC%A3%BC%EC%B0%A8%EC%9E%A5');
+  assert.equal(gateKakao, 'https://map.kakao.com/?q=%EC%98%AC%EB%A6%BC%ED%94%BD%EA%B3%B5%EC%9B%90%20%EB%B6%812%EB%AC%B8%20%EC%A3%BC%EC%B0%A8%EC%9E%A5');
+  assert.ok(cheonhoNaver.startsWith('https://map.naver.com/p/search/'));
+  assert.ok(cheonhoKakao.startsWith('https://map.kakao.com/?q='));
 });
 
 console.log(`\nAll ${passed} tests passed.`);
