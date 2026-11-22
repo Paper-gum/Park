@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  formatDuration,
+  isKoreaHoliday,
+  isMonthEnd,
+  parseKoreaDateTime,
+  parseTimeToMinutes,
+} from '../frontend/domain/calendar.ts';
+import { CAPACITY, findParkingZone, GATES, matchVenue, PARKING_ZONES } from '../frontend/domain/constants.ts';
+import {
+  buildArrivalPlan,
+  buildDeparturePlan,
+  classifyCongestion,
+  findPeakPoint,
+  remainingSpots,
+} from '../frontend/domain/congestion.ts';
+import { calculateParkingFee } from '../frontend/domain/parkingFee.ts';
+import { ParkingCongestionModel } from '../frontend/services/parkingModel.ts';
+import { ParkingMemoStore } from '../frontend/services/storage.ts';
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`  PASS  ${name}`);
+}
+
+console.log('Running Olympic Park domain & model verification suite...\n');
+
+// 1. Calendar & Holiday tests
+test('Calendar: detects 2025-2027 official Korean holidays & month ends', () => {
+  assert.equal(isKoreaHoliday('2026-07-17'), true);
+  assert.equal(isKoreaHoliday('2026-12-25'), true);
+  assert.equal(isKoreaHoliday('2027-01-01'), true);
+  assert.equal(isKoreaHoliday('2027-07-19'), true);
+  assert.equal(isKoreaHoliday('2026-11-27'), false);
+  assert.equal(isMonthEnd('2025-02-28'), true);
+  assert.equal(isMonthEnd('2025-02-27'), false);
+  assert.equal(parseTimeToMinutes('19:30'), 1170);
+  assert.ok(Number.isNaN(parseTimeToMinutes('')));
+  assert.equal(formatDuration(150 * 60_000), '2시간 30분');
+});
+
+// 2. Parking Fee Calculator tests
+test('ParkingFee: free 10-minute grace period', () => {
+  const entry = parseKoreaDateTime('2026-11-27T18:00');
+  const exit = parseKoreaDateTime('2026-11-27T18:10');
+  const res = calculateParkingFee({ entryTs: entry, exitTs: exit, vehicle: 'small', halfDiscount: false });
+  assert.equal(res.fee, 0);
+  assert.equal(res.isFreeGrace, true);
+});
+
+test('ParkingFee: small vs large, 50% discount, and daily cap', () => {
+  const entry = parseKoreaDateTime('2026-11-27T18:00');
+  // 2 hours = 10 min free + 110 min (11 units * 600 = 6,600)
+  const exit2h = parseKoreaDateTime('2026-11-27T20:00');
+  assert.equal(calculateParkingFee({ entryTs: entry, exitTs: exit2h, vehicle: 'small', halfDiscount: false }).fee, 6600);
+  assert.equal(calculateParkingFee({ entryTs: entry, exitTs: exit2h, vehicle: 'small', halfDiscount: true }).fee, 3300);
+  assert.equal(calculateParkingFee({ entryTs: entry, exitTs: exit2h, vehicle: 'large', halfDiscount: false }).fee, 13200);
+
+  // 8 hours hits daily cap (20,000 small / 24,000 large)
+  const exit8h = parseKoreaDateTime('2026-11-27T23:59');
+  const capSmall = calculateParkingFee({ entryTs: entry, exitTs: exit8h, vehicle: 'small', halfDiscount: false });
+  assert.equal(capSmall.fee, 20000);
+  const capSmallHalf = calculateParkingFee({ entryTs: entry, exitTs: exit8h, vehicle: 'small', halfDiscount: true });
+  assert.equal(capSmallHalf.fee, 10000);
+});
+
+test('ParkingFee: overnight crossing midnight charges properly', () => {
+  const entry = parseKoreaDateTime('2026-11-27T23:55');
+  const exit = parseKoreaDateTime('2026-11-28T00:15');
+  // 10 min free ends at 00:05; 10 min billed on 11-28 -> 600 KRW
+  const res = calculateParkingFee({ entryTs: entry, exitTs: exit, vehicle: 'small', halfDiscount: false });
+  assert.equal(res.fee, 600);
+});
+
+// 3. Domain constants & congestion tests
+test('Domain: 11 parking zones map to valid gates and venues', () => {
+  assert.equal(PARKING_ZONES.length, 11);
+  for (const zone of PARKING_ZONES) {
+    assert.ok(GATES[zone.gateIndex], `Invalid gateIndex for ${zone.id}`);
+    assert.ok(matchVenue(zone.plannerVenue), `Invalid plannerVenue for ${zone.id}`);
+  }
+  assert.equal(findParkingZone('P5').code, 'P5');
+  assert.equal(remainingSpots(3100, CAPACITY.parkTotal), 0);
+  assert.equal(classifyCongestion(2100, CAPACITY.liveThreeGates).tone, 'full');
+  assert.equal(classifyCongestion(2023, CAPACITY.liveThreeGates).tone, 'busy');
+  assert.equal(classifyCongestion(2024, CAPACITY.liveThreeGates).tone, 'full');
+});
+
+// 4. Encapsulated Storage Repository tests (with mock in-memory localStorage)
+test('Storage: ParkingMemoStore saves, normalizes legacy fields, and clears safely', () => {
+  const backing = new Map();
+  globalThis.localStorage = {
+    getItem: k => (backing.has(k) ? backing.get(k) : null),
+    setItem: (k, v) => backing.set(k, String(v)),
+    removeItem: k => backing.delete(k),
+  };
+  const store = new ParkingMemoStore('test_key');
+  backing.set('test_key', JSON.stringify({ lotName: '북2문 · P5', level: 'B1', spotNumber: 'A-12', entry: '2026-11-27T18:00' }));
+  const legacy = store.read();
+  assert.equal(legacy.notes, 'B1 · A-12');
+  assert.equal(legacy.vehicle, 'small');
+
+  assert.equal(store.save({ lotName: '동2문 · P2', notes: '기둥 4', entry: '2026-11-27T18:30', vehicle: 'large', discount: true }), true);
+  const reloaded = store.read();
+  assert.equal(reloaded.vehicle, 'large');
+  assert.equal(reloaded.discount, true);
+  assert.equal(store.clear(), true);
+  assert.equal(store.read(), null);
+});
+
+// 5. Encapsulated ParkingCongestionModel tests on real 2025 public dataset
+const historyJson = JSON.parse(
+  fs.readFileSync(new URL('../frontend/public/data/parking-history.json', import.meta.url), 'utf8'),
+);
+const model = new ParkingCongestionModel(historyJson.rows);
+
+test('Model: filters 111 anomalous days and retains 5,926 clean rows', () => {
+  assert.equal(model.quality.rawRows, 7803);
+  assert.equal(model.quality.cleanRows, 5926);
+  assert.equal(model.quality.excludedDays, 111);
+  assert.deepEqual(model.quality.breakdown, { incomplete: 44, outageRegime: 61, boundary: 6 });
+});
+
+test('Model: validation outperforms naive baseline on both 5-Fold CV and chronological holdout', () => {
+  const report = model.validate();
+  assert.equal(report.cv5.mae, 136);
+  assert.equal(report.cv5.baselineMae, 183);
+  assert.equal(report.cv5.rawMae, 206);
+  assert.equal(report.cv5.eventRawMae, 393);
+  assert.ok(report.cv5.mae < report.cv5.baselineMae);
+  assert.ok(report.cv5.mae < report.cv5.rawMae);
+  assert.ok(report.cv5.eventMae < report.cv5.eventBaselineMae);
+  assert.ok(report.cv5.eventMae < report.cv5.eventRawMae);
+  assert.equal(report.holdout.mae, 207);
+  assert.equal(report.rawHoldout.cutoff, report.holdout.cutoff);
+  assert.equal(report.rawHoldout.mae, 209);
+  assert.ok(report.holdout.mae < report.holdout.baselineMae);
+  // Cached validation returns identical object reference
+  assert.strictEqual(model.validate(), report);
+});
+
+test('Model: holiday flag, multi-concert audience scaling, and day scenario integrity', () => {
+  const xmasHoliday = model.predictHour(14, { date: '2026-12-25', phase: 'none', audience: null, temperature: 2, rain: 0, holiday: true });
+  const xmasWeekday = model.predictHour(14, { date: '2026-12-25', phase: 'none', audience: null, temperature: 2, rain: 0, holiday: false });
+  assert.ok(xmasWeekday.cars - xmasHoliday.cars > 500);
+
+  const dayChart = model.predictDay({
+    date: '2026-11-27',
+    hasEvent: true,
+    startMinute: 19 * 60,
+    endMinute: 21 * 60 + 30,
+    audience: 15000,
+    weatherMode: 'dry',
+    weatherByKey: null,
+  });
+  assert.equal(dayChart.length, 24);
+  assert.ok(dayChart.every(p => p.cars !== null && p.available !== null));
+  const arrival = buildArrivalPlan(dayChart, '2026-11-27', 19, Date.parse('2026-11-22T00:00:00+09:00'));
+  assert.equal(arrival.options.length, 3);
+  assert.ok(arrival.best !== null);
+  const departure = buildDeparturePlan(dayChart, 22);
+  assert.ok(departure.options.length >= 2);
+  const visitPeak = findPeakPoint(dayChart, { startHour: 16, endHour: 23 });
+  assert.ok(visitPeak.hour >= 16 && visitPeak.hour <= 23);
+});
+
+test('Model: handles empty dataset gracefully without throwing', () => {
+  const emptyModel = new ParkingCongestionModel([]);
+  assert.equal(emptyModel.predictHour(14, { date: '2026-11-27', phase: 'none', audience: null, temperature: null, rain: null }), null);
+  assert.equal(emptyModel.validate().cv5.mae, null);
+});
+
+console.log(`\nAll ${passed} tests passed.`);

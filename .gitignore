@@ -1,0 +1,7 @@
+node_modules/
+dist/
+frontend/dist/
+.vercel/
+.env
+.env.*
+*.tmp.html

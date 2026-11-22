@@ -1,0 +1,333 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { formatNumber, hourLabel, isKoreaHoliday, koreaDate, parseTimeToMinutes } from '../domain/calendar';
+import { CAPACITY, matchVenue, SOURCES, VENUES } from '../domain/constants';
+import {
+  buildArrivalPlan,
+  buildDeparturePlan,
+  classifyCongestion,
+  findPeakPoint,
+  formatRemainingSpots,
+} from '../domain/congestion';
+import type { ParkDatasetsState } from '../hooks/useParkDatasets';
+import type { WeatherForecastState } from '../hooks/useWeatherForecast';
+import { VisitConditionBar } from './planner/VisitConditionBar';
+import { ForecastChartPanel } from './planner/ForecastChartPanel';
+import { ModelValidationPanel } from './planner/ModelValidationPanel';
+
+export interface PlannerPrefill {
+  readonly venueName: string;
+  readonly token: number;
+}
+
+interface CongestionPlannerProps {
+  readonly datasets: ParkDatasetsState;
+  readonly forecastWeather: WeatherForecastState;
+  readonly prefill: PlannerPrefill | null;
+  readonly onOpenMapZone: (zoneId: string) => void;
+}
+
+export default function CongestionPlanner({
+  datasets,
+  forecastWeather,
+  prefill,
+  onOpenMapZone,
+}: CongestionPlannerProps) {
+  const { history, historyError, schedule, scheduleError, upcomingEvents, model } = datasets;
+  const today = koreaDate();
+
+  const [date, setDate] = useState(today);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const [manualVenue, setManualVenue] = useState(VENUES[0].name);
+  const [manualEvent, setManualEvent] = useState(true);
+  const [audience, setAudience] = useState('');
+  const [start, setStart] = useState('19:00');
+  const [end, setEnd] = useState('21:30');
+  const [weatherMode, setWeatherMode] = useState<'auto' | 'dry' | 'rain'>('auto');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // Initial default selection: next upcoming KSPO DOME concert, or ongoing event during evaluation dates
+  useEffect(() => {
+    if (prefill || eventId !== null || !upcomingEvents.length) return;
+    const nextDate = upcomingEvents.find(event => event.startDate > today)?.startDate;
+    const candidates = nextDate
+      ? upcomingEvents.filter(event => event.startDate === nextDate)
+      : upcomingEvents;
+    const next = candidates.find(event => event.venue.includes('KSPO DOME')) || candidates[0];
+    if (next) {
+      setEventId(next.id);
+      setDate(next.startDate >= today ? next.startDate : today);
+    }
+  }, [prefill, eventId, today, upcomingEvents]);
+
+  // Apply external navigation prefill from Map -> Planner
+  useEffect(() => {
+    if (!prefill) return;
+    const match = upcomingEvents.find(event => event.venue.includes(prefill.venueName));
+    setAudience('');
+    if (match) {
+      setEventId(match.id);
+      setDate(match.startDate >= today ? match.startDate : today);
+      setShowAdvanced(false);
+    } else {
+      setEventId('');
+      setManualVenue(prefill.venueName);
+      setManualEvent(true);
+      setShowAdvanced(true);
+    }
+  }, [prefill, today, upcomingEvents]);
+
+  const activeEvent = upcomingEvents.find(event => event.id === eventId);
+  const sameDayEvents = upcomingEvents.filter(
+    event => event.id !== eventId && date >= event.startDate && date <= event.endDate,
+  );
+  const venue = matchVenue(activeEvent?.venue ?? manualVenue);
+  const hasEvent = Boolean(activeEvent) || manualEvent;
+  const dateIsHoliday = isKoreaHoliday(date);
+
+  const startMinute = parseTimeToMinutes(start);
+  const endMinute = parseTimeToMinutes(end);
+  const validWindow = Number.isFinite(startMinute) && Number.isFinite(endMinute) && startMinute < endMinute;
+  const arrivalHour = Math.floor(startMinute / 60);
+  const endHour = Math.ceil(endMinute / 60);
+
+  const autoAudience = useMemo(() => {
+    if (!hasEvent) return null;
+    const venues = new Set(venue ? [venue] : []);
+    for (const event of sameDayEvents) {
+      const otherVenue = matchVenue(event.venue);
+      if (otherVenue) venues.add(otherVenue);
+    }
+    const combined = [...venues].reduce((sum, item) => sum + item.typicalAudience, 0);
+    return combined > 0 ? combined : null;
+  }, [hasEvent, venue, sameDayEvents]);
+
+  const manualAudienceNum = Number(audience);
+  const effectiveAudience = manualAudienceNum > 0 ? manualAudienceNum : autoAudience;
+
+  const eventWeather = forecastWeather.weather?.get(`${date}T${hourLabel(arrivalHour)}`);
+  const dayHasWeather = forecastWeather.weather?.has(`${date}T00:00`);
+  const weatherText = weatherMode !== 'auto'
+    ? (weatherMode === 'rain' ? '비 오는 날 가정' : '맑은 날 가정')
+    : eventWeather
+      ? `${eventWeather.temperature === null ? '' : `${eventWeather.temperature}°C · `}${eventWeather.rain === null ? '강수 예보 없음' : `강수 ${eventWeather.rain} mm`}`
+      : dayHasWeather
+        ? '기상 예보 자동 반영'
+        : forecastWeather.status === 'loading'
+          ? '예보 확인 중'
+          : '예보 범위 외(날씨 제외)';
+
+  const chart = useMemo(() => {
+    if (!model) return [];
+    return model.predictDay({
+      date,
+      hasEvent,
+      startMinute,
+      endMinute,
+      audience: effectiveAudience,
+      weatherMode,
+      weatherByKey: forecastWeather.weather,
+    });
+  }, [model, date, hasEvent, startMinute, endMinute, effectiveAudience, weatherMode, forecastWeather.weather]);
+
+  const arrivalPlan = useMemo(
+    () => (hasEvent && validWindow ? buildArrivalPlan(chart, date, arrivalHour) : { options: [], best: null }),
+    [hasEvent, validWindow, chart, date, arrivalHour],
+  );
+  const departurePlan = useMemo(
+    () => (hasEvent && validWindow ? buildDeparturePlan(chart, endHour) : { options: [], best: null }),
+    [hasEvent, validWindow, chart, endHour],
+  );
+
+  const dayPeak = useMemo(() => findPeakPoint(chart), [chart]);
+  const visitPeak = useMemo(
+    () =>
+      hasEvent && validWindow
+        ? findPeakPoint(chart, { startHour: Math.max(0, arrivalHour - 3), endHour: Math.min(23, endHour + 2) })
+        : dayPeak,
+    [hasEvent, validWindow, chart, arrivalHour, endHour, dayPeak],
+  );
+
+  const focusPoint = useMemo(() => {
+    if (hasEvent && arrivalPlan.best) {
+      return {
+        label: `추천 도착 시각 (${arrivalPlan.best.time}) 예상 남은 자리`,
+        cars: arrivalPlan.best.cars,
+        available: arrivalPlan.best.available,
+      };
+    }
+    if (visitPeak && visitPeak.cars !== null && visitPeak.available !== null) {
+      return {
+        label: `가장 붐비는 시각 (${visitPeak.time}) 예상 남은 자리`,
+        cars: visitPeak.cars,
+        available: visitPeak.available,
+      };
+    }
+    return null;
+  }, [hasEvent, arrivalPlan.best, visitPeak]);
+
+  const focusBadge = focusPoint ? classifyCongestion(focusPoint.cars, CAPACITY.parkTotal) : null;
+  const peakBadge = visitPeak && visitPeak.cars !== null ? classifyCongestion(visitPeak.cars, CAPACITY.parkTotal) : null;
+
+  function handleSelectEvent(id: string) {
+    setEventId(id);
+    setAudience('');
+    if (id === '') {
+      setShowAdvanced(true);
+    } else {
+      const next = upcomingEvents.find(event => event.id === id);
+      if (next) setDate(next.startDate >= today ? next.startDate : today);
+    }
+  }
+
+  return (
+    <div className="planner-page">
+      <div className="page-heading">
+        <div>
+          <h1>방문 혼잡도 예측</h1>
+          <p className="page-sub">공연과 날씨만 고르면 예상 남은 자리와 추천 도착·출차 시간을 바로 보여드려요.</p>
+        </div>
+      </div>
+
+      <VisitConditionBar
+        upcomingEvents={upcomingEvents}
+        schedule={schedule}
+        scheduleError={scheduleError}
+        activeEvent={activeEvent}
+        sameDayEvents={sameDayEvents}
+        eventId={eventId}
+        onSelectEvent={handleSelectEvent}
+        date={date}
+        today={today}
+        dateIsHoliday={dateIsHoliday}
+        onChangeDate={setDate}
+        weatherMode={weatherMode}
+        onChangeWeatherMode={setWeatherMode}
+        weatherText={weatherText}
+        showAdvanced={showAdvanced}
+        onToggleAdvanced={() => setShowAdvanced(prev => !prev)}
+        manualVenue={manualVenue}
+        onChangeManualVenue={setManualVenue}
+        manualEvent={manualEvent}
+        onChangeManualEvent={setManualEvent}
+        hasEvent={hasEvent}
+        start={start}
+        onChangeStart={setStart}
+        end={end}
+        onChangeEnd={setEnd}
+        validWindow={validWindow}
+        audience={audience}
+        onChangeAudience={setAudience}
+        autoAudience={autoAudience}
+        effectiveAudience={effectiveAudience}
+        manualAudienceNum={manualAudienceNum}
+        venue={venue}
+      />
+
+      {focusPoint && focusBadge && visitPeak && peakBadge && (
+        <section className="hero-live-card forecast-hero" aria-label="예상 남은 자리 요약">
+          <div className="hero-live-spot">
+            <span className="hero-spot-label">{focusPoint.label}</span>
+            <div className="hero-spot-value">
+              <strong>{focusPoint.available === 0 ? '만차 예상' : formatNumber(focusPoint.available)}</strong>
+              {focusPoint.available > 0 && <em>자리</em>}
+              <span className={`congestion-badge ${focusBadge.tone}`}>{focusBadge.label}</span>
+            </div>
+            <div className="occupancy-bar large" aria-hidden="true">
+              <i className={focusBadge.tone} style={{ width: `${focusBadge.ratio}%` }} />
+            </div>
+            <span className="hero-mini-meta">
+              예상 주차 {formatNumber(focusPoint.cars)}대 / 전체 공원 기준 {formatNumber(CAPACITY.parkTotal)}면 ({focusBadge.ratio}% 점유)
+            </span>
+          </div>
+
+          <div className="forecast-hero-sub">
+            <div className="sub-spot-box">
+              <span>{hasEvent ? '방문 시간대 최대 혼잡' : '하루 중 최대 혼잡'} ({visitPeak.time})</span>
+              <strong className={peakBadge.tone}>
+                {visitPeak.available === 0 ? '만차 예상' : `약 ${formatNumber(visitPeak.available!)}자리 남음`}
+              </strong>
+              <small>예상 주차 {formatNumber(visitPeak.cars!)}대 · {peakBadge.label}</small>
+            </div>
+            {venue && (
+              <div className="sub-spot-box">
+                <span>추천 출입문 · 구역</span>
+                <strong>{venue.gate} · {venue.area}</strong>
+                <small>도보 {venue.walk}</small>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      <ForecastChartPanel
+        chart={chart}
+        hasData={Boolean(dayPeak)}
+        historyLoaded={Boolean(history)}
+        historyError={historyError}
+        date={date}
+        dateIsHoliday={dateIsHoliday}
+        hasEvent={hasEvent}
+        validWindow={validWindow}
+        arrivalHour={arrivalHour}
+        endHour={endHour}
+      />
+
+      <section className="plan-grid" aria-label="도착, 진입 경로 및 출차 비교">
+        <article className="plan-card">
+          <h3>언제 도착하면 좋을까?</h3>
+          <strong>{arrivalPlan.best ? `${arrivalPlan.best.time} 전후 · ${formatRemainingSpots(arrivalPlan.best.cars)}` : '—'}</strong>
+          {arrivalPlan.options.length > 0 ? (
+            <ul className="compare-list">
+              {arrivalPlan.options.map(item => (
+                <li key={item.time} data-best={arrivalPlan.best?.time === item.time}>
+                  <span>{item.time} ({item.offset}시간 전)</span>
+                  <strong>{formatRemainingSpots(item.cars)} 남음</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>공연 시작 시각을 입력하면 1~3시간 전 남은 자리를 비교해 드립니다.</p>
+          )}
+        </article>
+
+        <article className="plan-card">
+          <h3>어느 문으로 들어갈까?</h3>
+          <strong>{venue ? `${venue.gate} · ${venue.area}` : '—'}</strong>
+          {venue && (
+            <>
+              <p>공연장까지 도보 {venue.walk} · 혼잡 시 {venue.alternate}</p>
+              <button type="button" className="link-button" onClick={() => onOpenMapZone(venue.zoneId)}>
+                지도에서 {venue.area} 위치 보기 <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </article>
+
+        <article className="plan-card">
+          <h3>출차 시간대별 주차 여유</h3>
+          <strong>{departurePlan.best ? `${departurePlan.best.time} (${departurePlan.best.label})` : '—'}</strong>
+          {departurePlan.options.length > 0 ? (
+            <ul className="compare-list">
+              {departurePlan.options.map((item, idx) => {
+                const moreSpots = idx === 0 ? 0 : item.available - departurePlan.options[0].available;
+                return (
+                  <li key={item.time} data-best={departurePlan.best?.time === item.time}>
+                    <span>{item.time} ({item.label})</span>
+                    <strong>{formatRemainingSpots(item.cars)}{moreSpots > 0 ? ` (+${formatNumber(moreSpots)})` : ''}</strong>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p>비교 가능한 시간대 없음</p>
+          )}
+          <p>공원 전체 잔여 추정 · 출차 대기시간 미제공</p>
+          <p><a href={SOURCES.parkHours} target="_blank" rel="noreferrer">정규 출차</a> · 동2문 24시간 · 북2·남2문 22:30까지</p>
+        </article>
+      </section>
+
+      <ModelValidationPanel model={model} />
+    </div>
+  );
+}
