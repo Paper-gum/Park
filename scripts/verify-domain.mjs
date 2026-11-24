@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
+  buildCalendarIcs,
+  enumerateDates,
   formatDuration,
   isKoreaHoliday,
   isMonthEnd,
+  koreaHour,
   parseKoreaDateTime,
   parseTimeToMinutes,
 } from '../frontend/domain/calendar.ts';
@@ -20,12 +23,15 @@ import {
   buildArrivalPlan,
   buildDeparturePlan,
   classifyCongestion,
+  computeEventPeakBadge,
+  computeLiveCalibration,
   evaluateDelayedDepartureFee,
   findPeakPoint,
   remainingSpots,
+  summarizeShortTermTrend,
 } from '../frontend/domain/congestion.ts';
 import { calculateParkingFee } from '../frontend/domain/parkingFee.ts';
-import { calculateTransferLotFee, recommendTransferLots } from '../frontend/domain/transferParking.ts';
+import { calculateTransferLotFee, recommendTransferLots, SUBWAY_ROUND_TRIP_FARE } from '../frontend/domain/transferParking.ts';
 import { ParkingCongestionModel } from '../frontend/services/parkingModel.ts';
 import { ParkingMemoStore } from '../frontend/services/storage.ts';
 
@@ -291,6 +297,115 @@ test('MapLinks: builds valid encoded Naver Map and Kakao Map search URLs', () =>
   assert.equal(gateKakao, 'https://map.kakao.com/?q=%EC%98%AC%EB%A6%BC%ED%94%BD%EA%B3%B5%EC%9B%90%20%EB%B6%812%EB%AC%B8%20%EC%A3%BC%EC%B0%A8%EC%9E%A5');
   assert.ok(cheonhoNaver.startsWith('https://map.naver.com/p/search/'));
   assert.ok(cheonhoKakao.startsWith('https://map.kakao.com/?q='));
+});
+
+// 8. Improvements: Calendar ICS, Zone general-visit flags, Weather temp preservation, Live fusion, Timeline, Corridor & Subway fare
+test('Calendar: enumerates date ranges, KST hour, and generates valid RFC 5545 .ics output', () => {
+  assert.deepEqual(enumerateDates('2026-12-24', '2026-12-26'), ['2026-12-24', '2026-12-25', '2026-12-26']);
+  assert.equal(koreaHour(Date.parse('2026-11-27T10:30:00+09:00')), 10);
+  const ics = buildCalendarIcs({
+    title: '[올팍 주차] 테스트 공연',
+    location: '올림픽공원 KSPO DOME (북2문 · P5)',
+    description: '추천 진입: 북2문\n예상 남은 자리: 약 800자리',
+    date: '2026-12-05',
+    startTime: '16:00',
+    endTime: '22:00',
+  });
+  assert.ok(ics.includes('BEGIN:VCALENDAR'));
+  assert.ok(ics.includes('DTSTART:20261205T070000Z'));
+  assert.ok(ics.includes('DTEND:20261205T130000Z'));
+  assert.ok(ics.includes('END:VCALENDAR'));
+});
+
+test('Domain: marks SOMA and GREEN as general-visit zones and preserves venue zones', () => {
+  const general = PARKING_ZONES.filter(z => z.isGeneralVisit).map(z => z.id);
+  assert.deepEqual(general, ['SOMA', 'GREEN']);
+  assert.equal(Boolean(findParkingZone('P5').isGeneralVisit), false);
+});
+
+test('Model: preserves forecast temperature under dry/rain overrides and builds 12-month quality timeline', () => {
+  const weatherByKey = new Map([['2026-12-05T18:00', { temperature: -5, rain: 0 }]]);
+  const withForecastTemp = model.predictDay({
+    date: '2026-12-05',
+    hasEvent: true,
+    startMinute: 19 * 60,
+    endMinute: 21 * 60 + 30,
+    audience: 12000,
+    weatherMode: 'dry',
+    weatherByKey,
+  });
+  const withoutTemp = model.predictDay({
+    date: '2026-12-05',
+    hasEvent: true,
+    startMinute: 19 * 60,
+    endMinute: 21 * 60 + 30,
+    audience: 12000,
+    weatherMode: 'dry',
+    weatherByKey: null,
+  });
+  // Weather temperature (-5°C vs null) should affect the 18:00 prediction even in dry mode
+  assert.notEqual(withForecastTemp[18].cars, withoutTemp[18].cars);
+
+  const timeline = model.getDailyQualityTimeline();
+  assert.equal(timeline.months.length, 12);
+  assert.equal(timeline.concertDays, 98);
+  assert.equal(timeline.concertOverflowDays, 24);
+  assert.equal(timeline.nonConcertOverflowDays, 2);
+});
+
+test('Fusion: computes live calibration, short-term trend, and multi-day event peak badge', () => {
+  const higher = computeLiveCalibration(1980, 1960); // 90% vs 70% (+20%p)
+  assert.equal(higher.status, 'higher');
+  assert.equal(higher.ratioDeltaPct, 20);
+
+  const aligned = computeLiveCalibration(1540, 1960); // 70% vs 70%
+  assert.equal(aligned.status, 'aligned');
+
+  const dayChart = model.predictDay({
+    date: '2026-12-05',
+    hasEvent: true,
+    startMinute: 19 * 60,
+    endMinute: 21 * 60 + 30,
+    audience: 12000,
+    weatherMode: 'dry',
+    weatherByKey: null,
+  });
+  const trend = summarizeShortTermTrend(dayChart, 15);
+  assert.ok(trend !== null);
+  assert.equal(trend.targetHour, 17);
+
+  const badgeRes = computeEventPeakBadge(
+    (hour, cond) => model.predictHour(hour, cond),
+    { id: 'test-1', startDate: '2026-12-04', endDate: '2026-12-06', venue: 'KSPO DOME' },
+    [{ id: 'test-1', startDate: '2026-12-04', endDate: '2026-12-06', venue: 'KSPO DOME' }],
+    '2026-12-01',
+  );
+  assert.ok(badgeRes !== null);
+  assert.ok(badgeRes.peakCars > 2000);
+});
+
+test('TransferParking: prioritizes selected corridor and adds subway round-trip fare when enabled', () => {
+  const transferJson = JSON.parse(
+    fs.readFileSync(new URL('../frontend/public/data/transfer-parking.json', import.meta.url), 'utf8'),
+  );
+  const southWithSubway = recommendTransferLots({
+    dataset: transferJson,
+    isWeekendOrHoliday: true,
+    targetHour: 16,
+    visitMinutes: 240,
+    applyTransitDiscount: true,
+    preferMongchon: false,
+    corridor: 'south',
+    includeSubwayFare: true,
+  });
+  assert.equal(southWithSubway[0].lot.id, 'bokjeong');
+  assert.equal(southWithSubway[0].corridorMatch, true);
+  assert.equal(southWithSubway[0].subwayFare, SUBWAY_ROUND_TRIP_FARE);
+  assert.equal(southWithSubway[0].totalCost, southWithSubway[0].fee.finalFee + SUBWAY_ROUND_TRIP_FARE);
+  assert.equal(
+    southWithSubway[0].totalSavingsVsPark,
+    southWithSubway[0].parkReferenceFee - southWithSubway[0].totalCost,
+  );
 });
 
 console.log(`\nAll ${passed} tests passed.`);

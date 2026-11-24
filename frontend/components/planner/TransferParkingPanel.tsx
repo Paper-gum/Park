@@ -5,6 +5,9 @@ import { kakaoMapSearchUrl, naverMapSearchUrl, SOURCES } from '../../domain/cons
 import {
   recommendTransferLots,
   shouldHighlightTransfer,
+  SUBWAY_ROUND_TRIP_FARE,
+  TRANSFER_CORRIDORS,
+  type TransferCorridor,
   type TransferParkingDataset,
 } from '../../domain/transferParking';
 
@@ -47,6 +50,8 @@ export function TransferParkingPanel({
 }: TransferParkingPanelProps) {
   const [stayHours, setStayHours] = useState<(typeof STAY_HOUR_OPTIONS)[number]>(() => clampStayOption(defaultStayHours));
   const [applyTransitDiscount, setApplyTransitDiscount] = useState(true);
+  const [corridor, setCorridor] = useState<TransferCorridor>('all');
+  const [includeSubwayFare, setIncludeSubwayFare] = useState(false);
 
   useEffect(() => {
     setStayHours(clampStayOption(defaultStayHours));
@@ -65,8 +70,10 @@ export function TransferParkingPanel({
       visitMinutes: stayHours * 60,
       applyTransitDiscount,
       preferMongchon,
+      corridor,
+      includeSubwayFare,
     });
-  }, [dataset, isWeekendOrHoliday, targetHour, stayHours, applyTransitDiscount, preferMongchon]);
+  }, [dataset, isWeekendOrHoliday, targetHour, stayHours, applyTransitDiscount, preferMongchon, corridor, includeSubwayFare]);
 
   if (!dataset || !recommendations.length) return null;
 
@@ -122,18 +129,44 @@ export function TransferParkingPanel({
             />
             <span>대중교통 환승 50% 할인 적용</span>
           </label>
+          <label className="check transfer-discount-check">
+            <input
+              type="checkbox"
+              checked={includeSubwayFare}
+              onChange={event => setIncludeSubwayFare(event.target.checked)}
+            />
+            <span>지하철 왕복 운임 포함 (+{formatNumber(SUBWAY_ROUND_TRIP_FARE)}원)</span>
+          </label>
         </div>
+      </div>
+
+      <div className="corridor-chips" role="group" aria-label="진입 방면 필터">
+        <span className="corridor-label">내 진입 방면</span>
+        {TRANSFER_CORRIDORS.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            className="corridor-chip"
+            aria-pressed={corridor === item.id}
+            onClick={() => setCorridor(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
       <div className="transfer-grid">
         {recommendations.map((item, index) => {
           const isBest = index === 0;
+          const displayCost = includeSubwayFare ? item.totalCost : item.fee.finalFee;
+          const displaySavings = includeSubwayFare ? item.totalSavingsVsPark : item.savingsVsPark;
           return (
             <article key={item.lot.id} className="transfer-card" data-best={isBest}>
               <div className="transfer-card-top">
                 <div>
                   <div className="transfer-name-row">
                     <h3>{item.lot.name}</h3>
+                    {item.corridorMatch && <span className="corridor-match-pill">진입 방면 추천</span>}
                     {isBest && <span className="best-pick-pill">가장 추천</span>}
                   </div>
                   <p className="transfer-meta-line">
@@ -161,26 +194,27 @@ export function TransferParkingPanel({
               <div className="transfer-fee-box">
                 <div>
                   <span className="transfer-fee-label">
-                    {stayHours}시간 예상 요금
+                    {stayHours}시간 예상 {includeSubwayFare ? '총비용' : '요금'}
                     {item.fee.discountApplied
                       ? ' (환승 50% 적용)'
                       : !item.meta.transitDiscountEligible
                         ? ' (1급지 환승할인 제외 가능)'
                         : ''}
+                    {includeSubwayFare ? ` · 지하철 왕복 ${formatNumber(item.subwayFare)}원 포함` : ''}
                   </span>
                   <div className="transfer-fee-values">
-                    <strong>{formatNumber(item.fee.finalFee)}원</strong>
+                    <strong>{formatNumber(displayCost)}원</strong>
                     {item.fee.discountApplied && item.fee.regularFee > item.fee.finalFee && (
-                      <span className="transfer-fee-strike">{formatNumber(item.fee.regularFee)}원</span>
+                      <span className="transfer-fee-strike">{formatNumber(item.fee.regularFee + item.subwayFare)}원</span>
                     )}
                   </div>
                 </div>
-                <span className={`transfer-diff-pill ${item.savingsVsPark > 0 ? 'save' : 'compare'}`}>
-                  {item.savingsVsPark > 0
-                    ? `공원 소형 대비 -${formatNumber(item.savingsVsPark)}원`
-                    : item.savingsVsPark === 0
+                <span className={`transfer-diff-pill ${displaySavings > 0 ? 'save' : 'compare'}`}>
+                  {displaySavings > 0
+                    ? `공원 소형 대비 -${formatNumber(displaySavings)}원`
+                    : displaySavings === 0
                       ? '공원 소형과 동일'
-                      : `공원 대비 +${formatNumber(Math.abs(item.savingsVsPark))}원`}
+                      : `공원 대비 +${formatNumber(Math.abs(displaySavings))}원`}
                 </span>
               </div>
 

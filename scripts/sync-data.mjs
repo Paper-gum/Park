@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const directory = new URL('../frontend/public/data/', import.meta.url);
 const historyEndpoint = 'https://api.kcisa.kr/openapi/API_CPM_009/request';
 const eventPage = 'https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListText?mid=a20301010200';
+const eventAjaxEndpoint = 'https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListTextAjax.es';
 
 function decode(text) {
   const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -84,11 +85,51 @@ async function syncHistory() {
   console.log(`Saved ${ordered.length} usable hourly records.`);
 }
 
+function upcomingMonthKeys(count = 3) {
+  const kstNow = new Date(Date.now() + 9 * 3_600_000);
+  const baseYear = kstNow.getUTCFullYear();
+  const baseMonth = kstNow.getUTCMonth();
+  return Array.from({ length: count }, (_, offset) => {
+    const dt = new Date(Date.UTC(baseYear, baseMonth + offset, 1));
+    return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+}
+
 async function syncEvents() {
-  const html = await (await request(eventPage)).text();
-  const table = html.match(/<tbody\s+id="rowSpace">([\s\S]*?)<\/tbody>/i)?.[1] ?? '';
-  const events = [...table.matchAll(/<a\b[^>]*href="[^"]*\bevtSeq=(\d+)"[^>]*>([^<]+)<\/a>[\s\S]*?<span class="date">\s*(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})\s*<\/span>[\s\S]*?<em class="place">([^<]+)<\/em>/gi)]
-    .map(([, id, title, startDate, endDate, venue]) => ({ id, title: decode(title), startDate, endDate, venue: decode(venue) }));
+  const byId = new Map();
+  for (const nowYM of upcomingMonthKeys(3)) {
+    try {
+      const response = await request(eventAjaxEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+        body: JSON.stringify({ nowYM, plcCd: '' }),
+      });
+      const payload = await response.json();
+      const rows = Array.isArray(payload) && Array.isArray(payload[0]) ? payload[0] : [];
+      for (const item of rows) {
+        const id = String(item?.evtSeq ?? '').trim();
+        const title = decode(String(item?.title ?? ''));
+        const startDate = String(item?.beginDt ?? '').trim();
+        const endDate = String(item?.endDt ?? '').trim();
+        const venue = decode(String(item?.plc ?? ''));
+        if (!id || !title || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) continue;
+        byId.set(id, { id, title, startDate, endDate, venue });
+      }
+    } catch (error) {
+      console.warn(`Monthly event sync skipped for ${nowYM}: ${error.message}`);
+    }
+  }
+
+  // Fallback to current-month HTML table if AJAX returned nothing
+  if (!byId.size) {
+    const html = await (await request(eventPage)).text();
+    const table = html.match(/<tbody\s+id="rowSpace">([\s\S]*?)<\/tbody>/i)?.[1] ?? '';
+    for (const [, id, title, startDate, endDate, venue] of table.matchAll(/<a\b[^>]*href="[^"]*\bevtSeq=(\d+)"[^>]*>([^<]+)<\/a>[\s\S]*?<span class="date">\s*(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})\s*<\/span>[\s\S]*?<em class="place">([^<]+)<\/em>/gi)) {
+      byId.set(id, { id, title: decode(title), startDate, endDate, venue: decode(venue) });
+    }
+  }
+
+  const events = [...byId.values()].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id));
   if (!events.length) throw new Error('The official events table had no readable rows.');
   await save('events.json', { fetchedAt: new Date().toISOString(), events });
   console.log(`Saved ${events.length} official events.`);

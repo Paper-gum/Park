@@ -8,6 +8,14 @@ import type { SavedParkingMemo } from '../services/storage';
 
 export type DurationPreset = 'now' | '2' | '3' | '4' | '6' | 'custom';
 
+export interface MemoPrefill {
+  readonly lotName: string;
+  readonly entry: string;
+  readonly exit: string;
+  readonly notes: string;
+  readonly token: number;
+}
+
 export const ZONE_PICKER_OPTIONS = Object.freeze(
   PARKING_ZONES.map(zone => ({
     id: zone.id,
@@ -16,7 +24,7 @@ export const ZONE_PICKER_OPTIONS = Object.freeze(
   })),
 );
 
-export function useParkingMemo() {
+export function useParkingMemo(prefill: MemoPrefill | null = null) {
   const [savedMemo, setSavedMemo] = useState<SavedParkingMemo | null>(() => parkingMemoStore.read());
   const [now, setNow] = useState(Date.now);
   const [lotName, setLotName] = useState(() => savedMemo?.lotName || ZONE_PICKER_OPTIONS[1].label);
@@ -32,6 +40,18 @@ export function useParkingMemo() {
     const timer = setInterval(() => setNow(Date.now()), 5_000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!prefill) return;
+    if (prefill.lotName) setLotName(prefill.lotName);
+    if (prefill.notes) setSpotNotes(prefill.notes);
+    if (prefill.entry) setEntry(prefill.entry);
+    if (prefill.exit) {
+      setCustomExit(prefill.exit);
+      setDurationPreset('custom');
+    }
+    setFeedback('예측 일정의 입·출차 시각을 요금 계산기에 반영했어요.');
+  }, [prefill]);
 
   const entryTs = entry ? parseKoreaDateTime(entry) : NaN;
   const hasValidEntry = Number.isFinite(entryTs);

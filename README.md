@@ -12,8 +12,8 @@ Node.js 22.12 이상이 필요합니다.
 npm ci
 npm run dev        # http://localhost:5173/
 npm run typecheck  # strict TypeScript 검사 (frontend/tsconfig.json)
-npm test           # 도메인·요금·환승·저장소·예측 모델 14개 단위 검증
-npm run build      # 정적 빌드 산출물: frontend/dist (초기 번들 88 kB gzip)
+npm test           # 도메인·요금·환승·저장소·예측 모델 19개 단위 검증
+npm run build      # 정적 빌드 산출물: frontend/dist (초기 번들 90.6 kB gzip)
 ```
 
 개발 및 정적/Vercel 배포에 데이터 서비스 키나 외부 AI 인증이 필요하지 않습니다.
@@ -27,12 +27,14 @@ npm run build      # 정적 빌드 산출물: frontend/dist (초기 번들 88 kB
 ## 코드 아키텍처 (계층 분리 및 캡슐화)
 
 ```text
-├── .github/workflows/ci.yml # GitHub Actions CI (typecheck · test · build)
+├── .github/workflows/
+│   ├── ci.yml             # GitHub Actions CI (typecheck · test · build)
+│   └── refresh-events.yml # 매일 10:00 KST 공식 공연 일정 자동 갱신
 ├── vercel.json              # Vercel 빌드 · 보안 헤더 · /api/live-parking 프록시
 ├── scripts/
 │   ├── build-transfer-parking.mjs # 서울시설공단 CSV ↔ 올림픽공원 만차일 교차 집계 생성
-│   ├── sync-data.mjs        # 공공데이터포털 과거 기록 및 공식 공연 일정 갱신
-│   └── verify-domain.mjs    # 도메인·요금·환승·저장소·예측 모델 자동 검증 (14개)
+│   ├── sync-data.mjs        # 공공데이터포털 과거 기록 및 3개월치 공식 공연 일정(AJAX) 갱신
+│   └── verify-domain.mjs    # 도메인·요금·환승·저장소·예측 모델·실시간 융합 자동 검증 (19개)
 ├── PROPOSAL_DRAFT.md        # 2026 경진대회 참가신청서(기획서) 초안
 ├── SUBMISSION_REPORT.md     # 상세 검증 및 기술 보고서
 └── frontend/

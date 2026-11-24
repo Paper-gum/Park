@@ -1,5 +1,5 @@
-import { CAPACITY } from './constants.ts';
-import { formatNumber, parseKoreaDateTime } from './calendar.ts';
+import { CAPACITY, matchVenue, type VenueInfo } from './constants.ts';
+import { enumerateDates, formatNumber, isKoreaHoliday, parseKoreaDateTime } from './calendar.ts';
 import { calculateParkingFee, type VehicleType } from './parkingFee.ts';
 
 export type CongestionTone = 'smooth' | 'normal' | 'busy' | 'full';
@@ -166,5 +166,178 @@ export function evaluateDelayedDepartureFee({
     extraFee,
     alreadyCapped,
     extraSpots,
+  };
+}
+
+export interface LiveCalibrationResult {
+  readonly liveRatioPct: number;
+  readonly predictedRatioPct: number;
+  readonly ratioDeltaPct: number;
+  readonly estimatedParkCars: number;
+  readonly carDelta: number;
+  readonly status: 'higher' | 'lower' | 'aligned';
+  readonly label: string;
+}
+
+export function computeLiveCalibration(liveCars: number, predictedParkCars: number): LiveCalibrationResult {
+  const liveRatio = Math.max(0, liveCars / CAPACITY.liveThreeGates);
+  const predictedRatio = Math.max(0, predictedParkCars / CAPACITY.parkTotal);
+  const liveRatioPct = Math.round(liveRatio * 100);
+  const predictedRatioPct = Math.round(predictedRatio * 100);
+  const ratioDeltaPct = liveRatioPct - predictedRatioPct;
+  const estimatedParkCars = Math.round(liveRatio * CAPACITY.parkTotal);
+  const carDelta = estimatedParkCars - predictedParkCars;
+
+  if (ratioDeltaPct >= 8) {
+    return {
+      liveRatioPct,
+      predictedRatioPct,
+      ratioDeltaPct,
+      estimatedParkCars,
+      carDelta,
+      status: 'higher',
+      label: `실시간 점유율 ${liveRatioPct}%로 오늘 예측(${predictedRatioPct}%)보다 +${ratioDeltaPct}%p 더 혼잡해요`,
+    };
+  }
+  if (ratioDeltaPct <= -8) {
+    return {
+      liveRatioPct,
+      predictedRatioPct,
+      ratioDeltaPct,
+      estimatedParkCars,
+      carDelta,
+      status: 'lower',
+      label: `실시간 점유율 ${liveRatioPct}%로 오늘 예측(${predictedRatioPct}%)보다 ${ratioDeltaPct}%p 더 여유로워요`,
+    };
+  }
+  return {
+    liveRatioPct,
+    predictedRatioPct,
+    ratioDeltaPct,
+    estimatedParkCars,
+    carDelta,
+    status: 'aligned',
+    label: `실시간 점유율 ${liveRatioPct}%로 오늘 예측(${predictedRatioPct}%)과 유사한 흐름이에요`,
+  };
+}
+
+export interface ShortTermTrend {
+  readonly direction: 'filling' | 'steady' | 'clearing';
+  readonly targetHour: number;
+  readonly targetTime: string;
+  readonly targetAvailable: number;
+  readonly deltaSpots: number;
+  readonly summary: string;
+}
+
+export function summarizeShortTermTrend(
+  chart: readonly HourlyChartPoint[],
+  currentHour: number,
+): ShortTermTrend | null {
+  if (!Number.isInteger(currentHour) || currentHour < 0 || currentHour >= 23) return null;
+  const currentPoint = chart.find(p => p.hour === currentHour && p.available !== null);
+  const targetHour = Math.min(23, currentHour + 2);
+  const targetPoint =
+    chart.find(p => p.hour === targetHour && p.available !== null) ??
+    chart.find(p => p.hour === currentHour + 1 && p.available !== null);
+  if (!currentPoint || !targetPoint || currentPoint.available === null || targetPoint.available === null) {
+    return null;
+  }
+
+  const deltaSpots = targetPoint.available - currentPoint.available;
+  const hoursAhead = targetPoint.hour - currentHour;
+  const direction: ShortTermTrend['direction'] =
+    deltaSpots <= -120 ? 'filling' : deltaSpots >= 120 ? 'clearing' : 'steady';
+
+  const changeText =
+    direction === 'filling'
+      ? `${formatNumber(Math.abs(deltaSpots))}자리 더 차는 추세`
+      : direction === 'clearing'
+        ? `${formatNumber(deltaSpots)}자리 여유 증가 예상`
+        : '비슷한 혼잡도 유지 예상';
+
+  return {
+    direction,
+    targetHour: targetPoint.hour,
+    targetTime: targetPoint.time,
+    targetAvailable: targetPoint.available,
+    deltaSpots,
+    summary: `${hoursAhead}시간 뒤(${targetPoint.time}) 공원 전체 기준 약 ${formatNumber(targetPoint.available)}자리 남음 · ${changeText}`,
+  };
+}
+
+export interface EventSummaryLike {
+  readonly id: string;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly venue: string;
+}
+
+export type HourlyPredictorFn = (
+  hour: number,
+  conditions: {
+    readonly date: string;
+    readonly phase: 'before' | 'during';
+    readonly audience: number | null;
+    readonly temperature: number | null;
+    readonly rain: number | null;
+    readonly holiday: boolean;
+  },
+) => { readonly cars: number } | null;
+
+export interface EventPeakBadgeResult {
+  readonly badge: CongestionStatus;
+  readonly peakDate: string;
+  readonly peakCars: number;
+}
+
+export function computeEventPeakBadge(
+  predictHour: HourlyPredictorFn,
+  event: EventSummaryLike,
+  allEvents: readonly EventSummaryLike[],
+  today: string,
+): EventPeakBadgeResult | null {
+  const scanStart = event.startDate >= today ? event.startDate : today;
+  const dates = enumerateDates(scanStart, event.endDate, 7);
+  const scanDates = dates.length ? dates : [scanStart];
+  const primaryVenue = matchVenue(event.venue);
+
+  let maxCars = -1;
+  let peakDate = scanDates[0];
+
+  for (const date of scanDates) {
+    const venues = new Set<VenueInfo>();
+    if (primaryVenue) venues.add(primaryVenue);
+    for (const other of allEvents) {
+      if (other.id !== event.id && date >= other.startDate && date <= other.endDate) {
+        const otherVenue = matchVenue(other.venue);
+        if (otherVenue) venues.add(otherVenue);
+      }
+    }
+    const combined = [...venues].reduce((sum, item) => sum + item.typicalAudience, 0);
+    const previewAudience = combined > 0 ? combined : null;
+    const holiday = isKoreaHoliday(date);
+
+    for (const hour of [14, 17, 18, 19, 20]) {
+      const pred = predictHour(hour, {
+        date,
+        phase: hour === 14 || hour >= 19 ? 'during' : 'before',
+        audience: previewAudience,
+        temperature: null,
+        rain: null,
+        holiday,
+      });
+      if (pred && pred.cars > maxCars) {
+        maxCars = pred.cars;
+        peakDate = date;
+      }
+    }
+  }
+
+  if (maxCars < 0) return null;
+  return {
+    badge: classifyCongestion(maxCars, CAPACITY.parkTotal),
+    peakDate,
+    peakCars: maxCars,
   };
 }

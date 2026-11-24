@@ -11,7 +11,7 @@ import {
   PARKING_ZONES,
   SOURCES,
 } from '../domain/constants';
-import { classifyCongestion, remainingSpots } from '../domain/congestion';
+import { classifyCongestion, remainingSpots, type ShortTermTrend } from '../domain/congestion';
 import type { LiveParkingState } from '../hooks/useLiveParking';
 
 const LANDMARKS = Object.freeze([
@@ -28,12 +28,13 @@ const LANDMARKS = Object.freeze([
 
 interface ParkingMapProps {
   readonly live: LiveParkingState;
+  readonly shortTermTrend: ShortTermTrend | null;
   readonly selectedZoneId: string;
   readonly onSelectZone: (zoneId: string) => void;
-  readonly onOpenPlanner: (venueName: string) => void;
+  readonly onOpenPlanner: (venueName: string, hasEvent: boolean) => void;
 }
 
-export function ParkingMap({ live, selectedZoneId, onSelectZone, onOpenPlanner }: ParkingMapProps) {
+export function ParkingMap({ live, shortTermTrend, selectedZoneId, onSelectZone, onOpenPlanner }: ParkingMapProps) {
   const activeZone = findParkingZone(selectedZoneId);
   const activeGate = GATES[activeZone.gateIndex];
   const available = live.reading ? remainingSpots(live.reading.cars, CAPACITY.liveThreeGates) : null;
@@ -76,6 +77,18 @@ export function ParkingMap({ live, selectedZoneId, onSelectZone, onOpenPlanner }
               총 {formatNumber(CAPACITY.liveThreeGates)}면 기준 ({badge ? `${badge.ratio}% 이용 중` : '확인 중'}) <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           </div>
+          {shortTermTrend && (
+            <div className={`hero-trend-note ${shortTermTrend.direction}`}>
+              <span>{shortTermTrend.summary}</span>
+              <button
+                type="button"
+                className="hero-trend-link"
+                onClick={() => onOpenPlanner(activeZone.plannerVenue, !activeZone.isGeneralVisit)}
+              >
+                예측 보기 <ArrowRight size={12} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -90,7 +103,7 @@ export function ParkingMap({ live, selectedZoneId, onSelectZone, onOpenPlanner }
           <button
             type="button"
             className="transfer-alert-btn"
-            onClick={() => onOpenPlanner(activeZone.plannerVenue)}
+            onClick={() => onOpenPlanner(activeZone.plannerVenue, !activeZone.isGeneralVisit)}
           >
             혼잡 예측 · 환승 비교 보기 <ArrowRight size={14} aria-hidden="true" />
           </button>
@@ -149,8 +162,18 @@ export function ParkingMap({ live, selectedZoneId, onSelectZone, onOpenPlanner }
                   <g
                     key={zone.id}
                     className="lot-shape"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${zone.title} (${GATES[zone.gateIndex].name} 진입)`}
+                    aria-pressed={selected}
                     data-selected={selected}
                     onClick={() => onSelectZone(zone.id)}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onSelectZone(zone.id);
+                      }
+                    }}
                     style={{ color: gateTone }}
                     transform={`translate(${zone.x} ${zone.y})`}
                   >
@@ -201,8 +224,12 @@ export function ParkingMap({ live, selectedZoneId, onSelectZone, onOpenPlanner }
               <div><dt>이용 팁</dt><dd>{activeZone.tip}</dd></div>
               <div><dt>만차 시 추천 대안</dt><dd>{activeZone.backup}</dd></div>
             </dl>
-            <button type="button" className="primary zone-cta" onClick={() => onOpenPlanner(activeZone.plannerVenue)}>
-              {activeZone.plannerVenue} 혼잡도 예측 보기 <ArrowRight size={15} aria-hidden="true" />
+            <button
+              type="button"
+              className="primary zone-cta"
+              onClick={() => onOpenPlanner(activeZone.plannerVenue, !activeZone.isGeneralVisit)}
+            >
+              {activeZone.isGeneralVisit ? '공원 일반 방문 혼잡도 예측 보기' : `${activeZone.plannerVenue} 혼잡도 예측 보기`} <ArrowRight size={15} aria-hidden="true" />
             </button>
             {(() => {
               const navQuery =

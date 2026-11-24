@@ -5,6 +5,12 @@ import { eventLink, SOURCES, VENUES } from '../../domain/constants';
 import type { VenueInfo } from '../../domain/constants';
 import type { EventScheduleDataset, OfficialEvent } from '../../services/apiClient';
 
+const SHOWTIME_PRESETS = [
+  ['14:00', '16:30', '14:00 낮'],
+  ['17:00', '19:30', '17:00 오후'],
+  ['19:00', '21:30', '19:00 저녁'],
+] as const;
+
 function shortenTitle(title: string) {
   const cleaned = title.replace(/^\[[^\]]+\]\s*/, '').replace(/^20\d\d(?:-2\d)?\s*/, '').trim();
   return cleaned.length > 16 ? `${cleaned.slice(0, 15)}…` : cleaned;
@@ -44,6 +50,7 @@ interface VisitConditionBarProps {
   readonly effectiveAudience: number | null;
   readonly manualAudienceNum: number;
   readonly venue: VenueInfo | undefined;
+  readonly onSelectShowtime: (start: string, end: string) => void;
 }
 
 export function VisitConditionBar(props: VisitConditionBarProps) {
@@ -52,7 +59,7 @@ export function VisitConditionBar(props: VisitConditionBarProps) {
     date, today, dateIsHoliday, onChangeDate, weatherMode, onChangeWeatherMode, weatherText,
     showAdvanced, onToggleAdvanced, manualVenue, onChangeManualVenue, manualEvent, onChangeManualEvent,
     hasEvent, start, onChangeStart, end, onChangeEnd, validWindow, audience, onChangeAudience,
-    autoAudience, effectiveAudience, manualAudienceNum, venue,
+    autoAudience, effectiveAudience, manualAudienceNum, venue, onSelectShowtime,
   } = props;
 
   return (
@@ -123,6 +130,24 @@ export function VisitConditionBar(props: VisitConditionBarProps) {
             <button type="button" aria-pressed={weatherMode === 'rain'} onClick={() => onChangeWeatherMode('rain')}>비</button>
           </div>
         </div>
+
+        {hasEvent && (
+          <div className="compact-field">
+            <span>4. 공연 회차</span>
+            <div className="showtime-presets" role="group" aria-label="공연 시작 시간 빠른 선택">
+              {SHOWTIME_PRESETS.map(([presetStart, presetEnd, label]) => (
+                <button
+                  key={presetStart}
+                  type="button"
+                  aria-pressed={start === presetStart && end === presetEnd}
+                  onClick={() => onSelectShowtime(presetStart, presetEnd)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="compact-summary-actions">
           <span className="weather-inline"><CloudSun size={15} aria-hidden="true" /> {weatherText}</span>

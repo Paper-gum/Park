@@ -16,6 +16,7 @@ interface ForecastChartPanelProps {
   readonly validWindow: boolean;
   readonly arrivalHour: number;
   readonly endHour: number;
+  readonly currentHour?: number | null;
 }
 
 export function ForecastChartPanel({
@@ -29,6 +30,7 @@ export function ForecastChartPanel({
   validWindow,
   arrivalHour,
   endHour,
+  currentHour = null,
 }: ForecastChartPanelProps) {
   const [chartMetric, setChartMetric] = useState<'available' | 'cars'>('available');
 
@@ -72,6 +74,14 @@ export function ForecastChartPanel({
                       : `${formatNumber(Number(value))}${unit}`;
                   }}
                 />
+                {currentHour !== null && (
+                  <ReferenceLine
+                    x={hourLabel(currentHour)}
+                    stroke="#7c3aed"
+                    strokeDasharray="3 3"
+                    label={{ value: '지금', fill: '#6d28d9', fontSize: 11, fontWeight: 700, position: 'insideTopLeft' }}
+                  />
+                )}
                 {hasEvent && validWindow && (
                   <ReferenceLine
                     x={hourLabel(arrivalHour)}

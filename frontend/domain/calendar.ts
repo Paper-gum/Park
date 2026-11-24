@@ -26,6 +26,9 @@ export const formatNumber = (value: number) => value.toLocaleString('ko-KR');
 export const koreaDate = (timestamp = Date.now()) =>
   new Date(timestamp + KST_OFFSET_MS).toISOString().slice(0, 10);
 
+export const koreaHour = (timestamp = Date.now()) =>
+  new Date(timestamp + KST_OFFSET_MS).getUTCHours();
+
 export const toKoreaDateTimeInput = (timestamp = Date.now()) =>
   new Date(timestamp + KST_OFFSET_MS).toISOString().slice(0, 16);
 
@@ -82,4 +85,67 @@ export function formatDuration(ms: number): string {
   const mins = totalMinutes % 60;
   if (hours === 0) return `${mins}분`;
   return mins === 0 ? `${hours}시간` : `${hours}시간 ${mins}분`;
+}
+
+export function enumerateDates(startDate: string, endDate: string, maxDays = 7): string[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return [];
+  const startMs = Date.parse(`${startDate}T00:00:00Z`);
+  const endMs = Date.parse(`${endDate}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs || maxDays <= 0) return [];
+  const dates: string[] = [];
+  for (let ts = startMs; ts <= endMs && dates.length < maxDays; ts += DAY_MS) {
+    dates.push(new Date(ts).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+function escapeIcsText(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+}
+
+function formatIcsUtc(timestamp: number): string {
+  return new Date(timestamp).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+export function buildCalendarIcs({
+  title,
+  location,
+  description,
+  date,
+  startTime,
+  endTime,
+}: {
+  readonly title: string;
+  readonly location: string;
+  readonly description: string;
+  readonly date: string;
+  readonly startTime: string;
+  readonly endTime: string;
+}): string {
+  const startTs = parseKoreaDateTime(`${date}T${startTime}`);
+  let endTs = parseKoreaDateTime(`${date}T${endTime}`);
+  if (!Number.isFinite(startTs)) {
+    throw new Error('Invalid calendar start date or time');
+  }
+  if (!Number.isFinite(endTs) || endTs <= startTs) {
+    endTs = startTs + 3 * 3_600_000;
+  }
+  const stamp = formatIcsUtc(Date.now());
+  const uid = `olpark-${date}-${startTime.replace(':', '')}@park-plan`;
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Olpark Parking Plan//KR',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${formatIcsUtc(startTs)}`,
+    `DTEND:${formatIcsUtc(endTs)}`,
+    `SUMMARY:${escapeIcsText(title)}`,
+    `LOCATION:${escapeIcsText(location)}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
 }

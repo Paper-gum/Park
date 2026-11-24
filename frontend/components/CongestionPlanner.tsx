@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { formatNumber, hourLabel, isKoreaHoliday, koreaDate, parseTimeToMinutes } from '../domain/calendar';
-import { CAPACITY, matchVenue, SOURCES, VENUES, type VenueInfo } from '../domain/constants';
+import { ArrowRight, CalendarPlus, Check, Share2, Ticket } from 'lucide-react';
+import { buildCalendarIcs, formatNumber, hourLabel, isKoreaHoliday, koreaDate, koreaHour, parseTimeToMinutes } from '../domain/calendar';
+import { CAPACITY, matchVenue, SOURCES, VENUES } from '../domain/constants';
 import {
   buildArrivalPlan,
   buildDeparturePlan,
   classifyCongestion,
+  computeEventPeakBadge,
+  computeLiveCalibration,
   type CongestionStatus,
   evaluateDelayedDepartureFee,
   findPeakPoint,
   formatRemainingSpots,
 } from '../domain/congestion';
+import { FEE_POLICIES } from '../domain/parkingFee';
+import type { LiveParkingState } from '../hooks/useLiveParking';
 import type { ParkDatasetsState } from '../hooks/useParkDatasets';
+import { ZONE_PICKER_OPTIONS, type MemoPrefill } from '../hooks/useParkingMemo';
 import type { WeatherForecastState } from '../hooks/useWeatherForecast';
+import { parkingMemoStore } from '../services/storage';
 import { VisitConditionBar } from './planner/VisitConditionBar';
 import { ForecastChartPanel } from './planner/ForecastChartPanel';
 import { TransferParkingPanel } from './planner/TransferParkingPanel';
@@ -20,21 +26,38 @@ import { ModelValidationPanel } from './planner/ModelValidationPanel';
 
 export interface PlannerPrefill {
   readonly venueName: string;
+  readonly hasEvent: boolean;
   readonly token: number;
+}
+
+export interface UrlPlanParams {
+  readonly eventId?: string;
+  readonly date?: string;
+  readonly start?: string;
+  readonly end?: string;
+  readonly weatherMode?: 'auto' | 'dry' | 'rain';
+  readonly venue?: string;
+  readonly hasEvent?: boolean;
 }
 
 interface CongestionPlannerProps {
   readonly datasets: ParkDatasetsState;
   readonly forecastWeather: WeatherForecastState;
+  readonly live: LiveParkingState;
   readonly prefill: PlannerPrefill | null;
+  readonly initialUrlPlan?: UrlPlanParams | null;
   readonly onOpenMapZone: (zoneId: string) => void;
+  readonly onOpenMemoWithPlan: (plan: Omit<MemoPrefill, 'token'>) => void;
 }
 
 export default function CongestionPlanner({
   datasets,
   forecastWeather,
+  live,
   prefill,
+  initialUrlPlan = null,
   onOpenMapZone,
+  onOpenMemoWithPlan,
 }: CongestionPlannerProps) {
   const { history, historyError, schedule, scheduleError, transferParking, upcomingEvents, model } = datasets;
   const today = koreaDate();
@@ -48,10 +71,38 @@ export default function CongestionPlanner({
   const [end, setEnd] = useState('21:30');
   const [weatherMode, setWeatherMode] = useState<'auto' | 'dry' | 'rain'>('auto');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [urlPlanApplied, setUrlPlanApplied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Apply URL deep-link parameters once when schedule is ready (or immediately if no eventId)
+  useEffect(() => {
+    if (!initialUrlPlan || urlPlanApplied) return;
+    if (initialUrlPlan.eventId && !schedule && !scheduleError) return;
+
+    if (initialUrlPlan.weatherMode) setWeatherMode(initialUrlPlan.weatherMode);
+    if (initialUrlPlan.start) setStart(initialUrlPlan.start);
+    if (initialUrlPlan.end) setEnd(initialUrlPlan.end);
+
+    if (initialUrlPlan.eventId) {
+      const matchedEvent = upcomingEvents.find(event => event.id === initialUrlPlan.eventId);
+      if (matchedEvent) {
+        setEventId(matchedEvent.id);
+        setDate(initialUrlPlan.date ?? (matchedEvent.startDate >= today ? matchedEvent.startDate : today));
+        setUrlPlanApplied(true);
+        return;
+      }
+    }
+
+    setEventId('');
+    if (initialUrlPlan.venue) setManualVenue(initialUrlPlan.venue);
+    if (initialUrlPlan.hasEvent !== undefined) setManualEvent(initialUrlPlan.hasEvent);
+    if (initialUrlPlan.date) setDate(initialUrlPlan.date);
+    setUrlPlanApplied(true);
+  }, [initialUrlPlan, urlPlanApplied, schedule, scheduleError, upcomingEvents, today]);
 
   // Initial default selection: next upcoming KSPO DOME concert, or ongoing event during evaluation dates
   useEffect(() => {
-    if (prefill || eventId !== null || !upcomingEvents.length) return;
+    if (prefill || initialUrlPlan || eventId !== null || !upcomingEvents.length) return;
     const nextDate = upcomingEvents.find(event => event.startDate > today)?.startDate;
     const candidates = nextDate
       ? upcomingEvents.filter(event => event.startDate === nextDate)
@@ -61,13 +112,20 @@ export default function CongestionPlanner({
       setEventId(next.id);
       setDate(next.startDate >= today ? next.startDate : today);
     }
-  }, [prefill, eventId, today, upcomingEvents]);
+  }, [prefill, initialUrlPlan, eventId, today, upcomingEvents]);
 
   // Apply external navigation prefill from Map -> Planner
   useEffect(() => {
     if (!prefill) return;
-    const match = upcomingEvents.find(event => event.venue.includes(prefill.venueName));
     setAudience('');
+    if (!prefill.hasEvent) {
+      setEventId('');
+      setManualVenue(prefill.venueName);
+      setManualEvent(false);
+      setShowAdvanced(false);
+      return;
+    }
+    const match = upcomingEvents.find(event => event.venue.includes(prefill.venueName));
     if (match) {
       setEventId(match.id);
       setDate(match.startDate >= today ? match.startDate : today);
@@ -176,37 +234,22 @@ export default function CongestionPlanner({
     const badges = new Map<string, CongestionStatus>();
     if (!model) return badges;
     for (const event of upcomingEvents) {
-      const previewDate = event.startDate >= today ? event.startDate : today;
-      const venues = new Set<VenueInfo>();
-      const primaryVenue = matchVenue(event.venue);
-      if (primaryVenue) venues.add(primaryVenue);
-      for (const other of upcomingEvents) {
-        if (other.id !== event.id && previewDate >= other.startDate && previewDate <= other.endDate) {
-          const otherVenue = matchVenue(other.venue);
-          if (otherVenue) venues.add(otherVenue);
-        }
-      }
-      const combined = [...venues].reduce((sum, item) => sum + item.typicalAudience, 0);
-      const previewAudience = combined > 0 ? combined : null;
-      const holiday = isKoreaHoliday(previewDate);
-      let maxCars = -1;
-      for (const hour of [17, 18, 19, 20]) {
-        const pred = model.predictHour(hour, {
-          date: previewDate,
-          phase: hour < 19 ? 'before' : 'during',
-          audience: previewAudience,
-          temperature: null,
-          rain: null,
-          holiday,
-        });
-        if (pred && pred.cars > maxCars) maxCars = pred.cars;
-      }
-      if (maxCars >= 0) {
-        badges.set(event.id, classifyCongestion(maxCars, CAPACITY.parkTotal));
+      const peak = computeEventPeakBadge(
+        (hour, cond) => model.predictHour(hour, cond),
+        event,
+        upcomingEvents,
+        today,
+      );
+      if (peak) {
+        badges.set(event.id, peak.badge);
       }
     }
     return badges;
   }, [model, upcomingEvents, today]);
+
+  const savedFeeProfile = useMemo(() => parkingMemoStore.read(), []);
+  const activeVehicle = savedFeeProfile?.vehicle ?? 'small';
+  const activeDiscount = savedFeeProfile?.discount ?? false;
 
   const departureFeeImpact = useMemo(() => {
     if (
@@ -223,8 +266,17 @@ export default function CongestionPlanner({
       entryTime: arrivalPlan.best.time,
       immediateOption: departurePlan.options[0],
       delayedOption: departurePlan.best,
+      vehicle: activeVehicle,
+      halfDiscount: activeDiscount,
     });
-  }, [hasEvent, arrivalPlan.best, departurePlan.options, departurePlan.best, date]);
+  }, [hasEvent, arrivalPlan.best, departurePlan.options, departurePlan.best, date, activeVehicle, activeDiscount]);
+
+  const currentHour = koreaHour();
+  const todayChartPoint = date === today ? chart.find(item => item.hour === currentHour) : undefined;
+  const liveCalibration =
+    date === today && live.reading && todayChartPoint && todayChartPoint.cars !== null
+      ? computeLiveCalibration(live.reading.cars, todayChartPoint.cars)
+      : null;
 
   function handleSelectEvent(id: string) {
     setEventId(id);
@@ -237,12 +289,93 @@ export default function CongestionPlanner({
     }
   }
 
+  function handleSelectShowtime(nextStart: string, nextEnd: string) {
+    setStart(nextStart);
+    setEnd(nextEnd);
+  }
+
+  function handleCopyShareLink() {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams();
+    params.set('tab', 'planner');
+    params.set('date', date);
+    params.set('weather', weatherMode);
+    if (activeEvent) {
+      params.set('event', activeEvent.id);
+    } else {
+      params.set('venue', manualVenue);
+      params.set('hasEvent', hasEvent ? '1' : '0');
+    }
+    if (hasEvent) {
+      params.set('start', start);
+      params.set('end', end);
+    }
+    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    navigator.clipboard
+      ?.writeText(shareUrl)
+      .then(() => {
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2500);
+      })
+      .catch(() => {
+        window.history.replaceState(null, '', `?${params.toString()}`);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2500);
+      });
+  }
+
+  function handleDownloadCalendar() {
+    const startTime = hasEvent && arrivalPlan.best ? arrivalPlan.best.time : hasEvent ? start : '13:00';
+    const endTime = hasEvent && departurePlan.best ? departurePlan.best.time : hasEvent ? end : '16:00';
+    const title = activeEvent
+      ? `[올팍 주차] ${activeEvent.title}`
+      : hasEvent
+        ? `[올팍 주차] ${manualVenue} 방문`
+        : '[올팍 주차] 올림픽공원 방문';
+    const location = venue ? `올림픽공원 ${venue.name} (${venue.gate} · ${venue.area})` : '올림픽공원 주차장';
+    const description = focusPoint
+      ? `추천 진입: ${location}\n예상 남은 자리: ${formatRemainingSpots(focusPoint.cars)} (${weatherText})`
+      : `추천 진입: ${location}`;
+    const ics = buildCalendarIcs({ title, location, description, date, startTime, endTime });
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `olpark-parking-${date}.ics`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  }
+
+  function handleSendToMemo() {
+    const entryTime = hasEvent && arrivalPlan.best ? arrivalPlan.best.time : hasEvent ? start : '13:00';
+    const exitTime = hasEvent && departurePlan.best ? departurePlan.best.time : hasEvent ? end : '16:00';
+    const zoneOpt = ZONE_PICKER_OPTIONS.find(opt => opt.id === venue?.zoneId) ?? ZONE_PICKER_OPTIONS[1];
+    onOpenMemoWithPlan({
+      lotName: zoneOpt.label,
+      entry: `${date}T${entryTime}`,
+      exit: `${date}T${exitTime}`,
+      notes: activeEvent ? `${activeEvent.title} (${venue?.gate ?? ''})` : `${manualVenue} 방문`,
+    });
+  }
+
   return (
     <div className="planner-page">
       <div className="page-heading">
         <div>
           <h1>방문 혼잡도 예측</h1>
           <p className="page-sub">공연과 날씨만 고르면 예상 남은 자리와 추천 도착·출차 시간을 바로 보여드려요.</p>
+        </div>
+        <div className="planner-share-actions">
+          <button type="button" className="secondary share-action-btn" onClick={handleCopyShareLink}>
+            {copiedLink ? <Check size={14} aria-hidden="true" /> : <Share2 size={14} aria-hidden="true" />}
+            <span>{copiedLink ? '링크를 복사했어요' : '일정 공유'}</span>
+          </button>
+          <button type="button" className="secondary share-action-btn" onClick={handleDownloadCalendar}>
+            <CalendarPlus size={14} aria-hidden="true" />
+            <span>캘린더 저장</span>
+          </button>
         </div>
       </div>
 
@@ -280,7 +413,18 @@ export default function CongestionPlanner({
         effectiveAudience={effectiveAudience}
         manualAudienceNum={manualAudienceNum}
         venue={venue}
+        onSelectShowtime={handleSelectShowtime}
       />
+
+      {liveCalibration && live.reading && (
+        <div className={`live-calibration-bar ${liveCalibration.status}`} role="region" aria-label="실시간 현황 대비 오늘 예측 보정">
+          <span className="live-calibration-dot" aria-hidden="true" />
+          <span>
+            <strong>실시간 현황 대조 ({hourLabel(currentHour)}):</strong> {liveCalibration.label}
+            {' '}(3개 출입문 실시간 {formatNumber(live.reading.cars)}/{formatNumber(CAPACITY.liveThreeGates)}대 · 전체 환산 약 {formatNumber(liveCalibration.estimatedParkCars)}대)
+          </span>
+        </div>
+      )}
 
       {focusPoint && focusBadge && visitPeak && peakBadge && (
         <section className="hero-live-card forecast-hero" aria-label="예상 남은 자리 요약">
@@ -329,6 +473,7 @@ export default function CongestionPlanner({
         validWindow={validWindow}
         arrivalHour={arrivalHour}
         endHour={endHour}
+        currentHour={date === today ? currentHour : null}
       />
 
       <section className="plan-grid" aria-label="도착, 진입 경로 및 출차 비교">
@@ -382,11 +527,17 @@ export default function CongestionPlanner({
           )}
           {departureFeeImpact && (
             <p className="fee-impact-note" data-free={departureFeeImpact.alreadyCapped}>
-              {departureFeeImpact.alreadyCapped
-                ? `소형 ${departureFeeImpact.entryTime} 입차 기준: ${departureFeeImpact.immediateTime} 이미 일 상한(${formatNumber(departureFeeImpact.immediateFee)}원) 도달 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 0원`
-                : `소형 ${departureFeeImpact.entryTime} 입차 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 +${formatNumber(departureFeeImpact.extraFee)}원 (예상 총 ${formatNumber(departureFeeImpact.delayedFee)}원)`}
+              {(() => {
+                const vehicleLabel = `${FEE_POLICIES[activeVehicle].label}${activeDiscount ? ' · 50% 감면' : ''}`;
+                return departureFeeImpact.alreadyCapped
+                  ? `${vehicleLabel} ${departureFeeImpact.entryTime} 입차 기준: ${departureFeeImpact.immediateTime} 이미 일 상한(${formatNumber(departureFeeImpact.immediateFee)}원) 도달 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 0원`
+                  : `${vehicleLabel} ${departureFeeImpact.entryTime} 입차 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 +${formatNumber(departureFeeImpact.extraFee)}원 (예상 총 ${formatNumber(departureFeeImpact.delayedFee)}원)`;
+              })()}
             </p>
           )}
+          <button type="button" className="link-button" onClick={handleSendToMemo}>
+            <Ticket size={14} aria-hidden="true" /> 이 일정으로 요금 계산하기 <ArrowRight size={14} aria-hidden="true" />
+          </button>
           <p>공원 전체 잔여 추정 · 출차 대기시간 미제공</p>
           <p><a href={SOURCES.parkHours} target="_blank" rel="noreferrer">정규 출차</a> · 동2문 24시간 · 북2·남2문 22:30까지</p>
         </article>

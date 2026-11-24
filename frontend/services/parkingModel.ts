@@ -48,6 +48,35 @@ export interface DataQualityReport {
   };
 }
 
+export type DailyQualityStatus = 'clean' | 'incomplete' | 'outage' | 'boundary';
+
+export interface DailyQualityPoint {
+  readonly date: string;
+  readonly status: DailyQualityStatus;
+  readonly maxCars: number;
+  readonly hasEvent: boolean;
+  readonly overflow: boolean;
+}
+
+export interface MonthlyQualitySummary {
+  readonly month: string;
+  readonly label: string;
+  readonly cleanDays: number;
+  readonly incompleteDays: number;
+  readonly outageDays: number;
+  readonly boundaryDays: number;
+  readonly totalDays: number;
+}
+
+export interface QualityTimelineReport {
+  readonly days: readonly DailyQualityPoint[];
+  readonly months: readonly MonthlyQualitySummary[];
+  readonly concertDays: number;
+  readonly concertOverflowDays: number;
+  readonly nonConcertDays: number;
+  readonly nonConcertOverflowDays: number;
+}
+
 export interface ValidationReport {
   readonly quality: DataQualityReport;
   readonly holdout: {
@@ -114,13 +143,11 @@ function weightedQuantile(sorted: { cars: number; weight: number }[], totalWeigh
   return sorted[sorted.length - 1].cars;
 }
 
-/**
- * Filters incomplete days and unusual count patterns without hardcoded dates:
- * 1) Incomplete logging days (< 22 recorded hours)
- * 2) Sustained low counts (11-day rolling median max < 900 and day max < 950)
- * 3) Low counts at month end (max < 600) or before an incomplete day (max < 1000)
- */
-export function cleanHistory(rows: readonly HistoryRow[]): { rows: HistoryRow[]; report: DataQualityReport } {
+function classifyHistory(rows: readonly HistoryRow[]): {
+  rows: HistoryRow[];
+  report: DataQualityReport;
+  days: DailyQualityPoint[];
+} {
   const byDay = new Map<string, HistoryRow[]>();
   for (const row of rows) {
     const list = byDay.get(row[0]);
@@ -132,12 +159,17 @@ export function cleanHistory(rows: readonly HistoryRow[]): { rows: HistoryRow[];
     dates.map(date => {
       const list = byDay.get(date)!;
       let max = 0;
-      for (const r of list) if (r[2] > max) max = r[2];
-      return [date, { n: list.length, max }];
+      let hasEvent = false;
+      for (const r of list) {
+        if (r[2] > max) max = r[2];
+        if (r[3] === 1) hasEvent = true;
+      }
+      return [date, { n: list.length, max, hasEvent }];
     }),
   );
 
   const excluded = new Set<string>();
+  const days: DailyQualityPoint[] = [];
   let incomplete = 0;
   let outageRegime = 0;
   let boundary = 0;
@@ -145,28 +177,40 @@ export function cleanHistory(rows: readonly HistoryRow[]): { rows: HistoryRow[];
   for (let i = 0; i < dates.length; i++) {
     const date = dates[i];
     const meta = dayMeta.get(date)!;
+    let status: DailyQualityStatus = 'clean';
     if (meta.n < 22) {
       excluded.add(date);
       incomplete++;
-      continue;
+      status = 'incomplete';
+    } else {
+      const windowMaxes: number[] = [];
+      for (let j = Math.max(0, i - 5); j <= Math.min(dates.length - 1, i + 5); j++) {
+        windowMaxes.push(dayMeta.get(dates[j])!.max);
+      }
+      const nextIncomplete = i + 1 < dates.length && dayMeta.get(dates[i + 1])!.n < 22;
+      if (meta.max < 950 && median(windowMaxes) < 900) {
+        excluded.add(date);
+        outageRegime++;
+        status = 'outage';
+      } else if ((meta.max < 600 && isMonthEnd(date)) || (meta.max < 1000 && nextIncomplete)) {
+        excluded.add(date);
+        boundary++;
+        status = 'boundary';
+      }
     }
-    const windowMaxes: number[] = [];
-    for (let j = Math.max(0, i - 5); j <= Math.min(dates.length - 1, i + 5); j++) {
-      windowMaxes.push(dayMeta.get(dates[j])!.max);
-    }
-    const nextIncomplete = i + 1 < dates.length && dayMeta.get(dates[i + 1])!.n < 22;
-    if (meta.max < 950 && median(windowMaxes) < 900) {
-      excluded.add(date);
-      outageRegime++;
-    } else if ((meta.max < 600 && isMonthEnd(date)) || (meta.max < 1000 && nextIncomplete)) {
-      excluded.add(date);
-      boundary++;
-    }
+    days.push({
+      date,
+      status,
+      maxCars: meta.max,
+      hasEvent: meta.hasEvent,
+      overflow: meta.max > CAPACITY.parkTotal,
+    });
   }
 
   const clean = rows.filter(row => !excluded.has(row[0]));
   return {
     rows: clean,
+    days,
     report: Object.freeze({
       rawRows: rows.length,
       cleanRows: clean.length,
@@ -177,6 +221,17 @@ export function cleanHistory(rows: readonly HistoryRow[]): { rows: HistoryRow[];
       breakdown: Object.freeze({ incomplete, outageRegime, boundary }),
     }),
   };
+}
+
+/**
+ * Filters incomplete days and unusual count patterns without hardcoded dates:
+ * 1) Incomplete logging days (< 22 recorded hours)
+ * 2) Sustained low counts (11-day rolling median max < 900 and day max < 950)
+ * 3) Low counts at month end (max < 600) or before an incomplete day (max < 1000)
+ */
+export function cleanHistory(rows: readonly HistoryRow[]): { rows: HistoryRow[]; report: DataQualityReport } {
+  const { rows: clean, report } = classifyHistory(rows);
+  return { rows: clean, report };
 }
 
 function describeRows(rows: readonly HistoryRow[]): DescribedEntry[] {
@@ -331,19 +386,74 @@ export class ParkingCongestionModel {
   readonly #rawRows: readonly HistoryRow[];
   readonly #cleanRows: readonly HistoryRow[];
   readonly #quality: DataQualityReport;
+  readonly #dailyQuality: readonly DailyQualityPoint[];
   readonly #index: HistoryIndex;
   #validationCache: ValidationReport | null = null;
+  #timelineCache: QualityTimelineReport | null = null;
 
   constructor(rawRows: readonly HistoryRow[]) {
     this.#rawRows = rawRows;
-    const { rows, report } = cleanHistory(rawRows);
+    const { rows, report, days } = classifyHistory(rawRows);
     this.#cleanRows = rows;
     this.#quality = report;
+    this.#dailyQuality = days;
     this.#index = buildIndex(rows);
   }
 
   get quality(): DataQualityReport {
     return this.#quality;
+  }
+
+  getDailyQualityTimeline(): QualityTimelineReport {
+    if (this.#timelineCache) return this.#timelineCache;
+    const monthBuckets = new Map<string, MonthlyQualitySummary>();
+    let concertDays = 0;
+    let concertOverflowDays = 0;
+    let nonConcertDays = 0;
+    let nonConcertOverflowDays = 0;
+
+    for (const day of this.#dailyQuality) {
+      const month = day.date.slice(0, 7);
+      const monthNum = Number(day.date.slice(5, 7));
+      const existing = monthBuckets.get(month) ?? {
+        month,
+        label: `${monthNum}월`,
+        cleanDays: 0,
+        incompleteDays: 0,
+        outageDays: 0,
+        boundaryDays: 0,
+        totalDays: 0,
+      };
+      monthBuckets.set(month, {
+        ...existing,
+        cleanDays: existing.cleanDays + Number(day.status === 'clean'),
+        incompleteDays: existing.incompleteDays + Number(day.status === 'incomplete'),
+        outageDays: existing.outageDays + Number(day.status === 'outage'),
+        boundaryDays: existing.boundaryDays + Number(day.status === 'boundary'),
+        totalDays: existing.totalDays + 1,
+      });
+
+      if (day.status === 'clean') {
+        if (day.hasEvent) {
+          concertDays++;
+          if (day.overflow) concertOverflowDays++;
+        } else {
+          nonConcertDays++;
+          if (day.overflow) nonConcertOverflowDays++;
+        }
+      }
+    }
+
+    const months = [...monthBuckets.values()].sort((a, b) => a.month.localeCompare(b.month));
+    this.#timelineCache = Object.freeze({
+      days: Object.freeze([...this.#dailyQuality]),
+      months: Object.freeze(months),
+      concertDays,
+      concertOverflowDays,
+      nonConcertDays,
+      nonConcertOverflowDays,
+    });
+    return this.#timelineCache;
   }
 
   predictHour(hour: number, conditions: PredictionConditions): HourPrediction | null {
@@ -365,7 +475,7 @@ export class ParkingCongestionModel {
         date,
         phase: 'none',
         audience: null,
-        temperature: weatherMode === 'auto' ? hourlyWeather?.temperature ?? null : null,
+        temperature: hourlyWeather?.temperature ?? null,
         rain: weatherMode === 'auto' ? hourlyWeather?.rain ?? null : Number(weatherMode === 'rain'),
         holiday,
       };

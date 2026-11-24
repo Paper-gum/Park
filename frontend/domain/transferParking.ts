@@ -1,4 +1,15 @@
 export type TransferLotId = 'cheonho' | 'bokjeong' | 'suseo' | 'jamsil';
+export type TransferCorridor = 'all' | 'east' | 'south' | 'gangnam' | 'west';
+
+export const SUBWAY_ROUND_TRIP_FARE = 3_100;
+
+export const TRANSFER_CORRIDORS: readonly { readonly id: TransferCorridor; readonly label: string }[] = Object.freeze([
+  { id: 'all', label: '전체 방면' },
+  { id: 'east', label: '강동·하남' },
+  { id: 'south', label: '성남·분당' },
+  { id: 'gangnam', label: '강남·경부' },
+  { id: 'west', label: '잠실·서부' },
+]);
 
 export interface TransitRouteInfo {
   readonly station: string;
@@ -17,6 +28,7 @@ export interface TransferLotMetadata {
   readonly toOlympicPark: TransitRouteInfo;
   readonly toMongchon: TransitRouteInfo;
   readonly corridor: string;
+  readonly corridorKey: Exclude<TransferCorridor, 'all'>;
 }
 
 export interface TransferLotRecord {
@@ -81,6 +93,10 @@ export interface TransferLotRecommendation {
   readonly fee: TransferFeeEstimate;
   readonly parkReferenceFee: number;
   readonly savingsVsPark: number;
+  readonly corridorMatch: boolean;
+  readonly subwayFare: number;
+  readonly totalCost: number;
+  readonly totalSavingsVsPark: number;
   readonly score: number;
 }
 
@@ -97,6 +113,7 @@ export const TRANSFER_LOT_CATALOG: Readonly<Record<TransferLotId, TransferLotMet
     toOlympicPark: Object.freeze({ station: '올림픽공원역 (5호선)', stops: 3, rideMinutes: 6 }),
     toMongchon: Object.freeze({ station: '몽촌토성역 (8호선)', stops: 2, rideMinutes: 4 }),
     corridor: '강동·하남·구리·동부권 진입',
+    corridorKey: 'east',
   }),
   bokjeong: Object.freeze({
     id: 'bokjeong',
@@ -109,6 +126,7 @@ export const TRANSFER_LOT_CATALOG: Readonly<Record<TransferLotId, TransferLotMet
     toOlympicPark: Object.freeze({ station: '몽촌토성역 (8호선 직통)', stops: 7, rideMinutes: 13 }),
     toMongchon: Object.freeze({ station: '몽촌토성역 (8호선 직통)', stops: 7, rideMinutes: 13 }),
     corridor: '성남·분당·위례·남부권 진입',
+    corridorKey: 'south',
   }),
   suseo: Object.freeze({
     id: 'suseo',
@@ -121,6 +139,7 @@ export const TRANSFER_LOT_CATALOG: Readonly<Record<TransferLotId, TransferLotMet
     toOlympicPark: Object.freeze({ station: '올림픽공원역 (3→5호선 오금 환승)', stops: 4, rideMinutes: 15 }),
     toMongchon: Object.freeze({ station: '몽촌토성역 (3→8호선 가락시장 환승)', stops: 5, rideMinutes: 15 }),
     corridor: '강남·용인·경부·지방권 진입',
+    corridorKey: 'gangnam',
   }),
   jamsil: Object.freeze({
     id: 'jamsil',
@@ -133,6 +152,7 @@ export const TRANSFER_LOT_CATALOG: Readonly<Record<TransferLotId, TransferLotMet
     toOlympicPark: Object.freeze({ station: '몽촌토성역 (8호선 직통)', stops: 1, rideMinutes: 2 }),
     toMongchon: Object.freeze({ station: '몽촌토성역 (8호선 직통)', stops: 1, rideMinutes: 2 }),
     corridor: '잠실·송파·서부권 진입',
+    corridorKey: 'west',
   }),
 });
 
@@ -197,6 +217,8 @@ export function recommendTransferLots({
   visitMinutes,
   applyTransitDiscount,
   preferMongchon,
+  corridor = 'all',
+  includeSubwayFare = false,
 }: {
   readonly dataset: TransferParkingDataset;
   readonly isWeekendOrHoliday: boolean;
@@ -204,9 +226,12 @@ export function recommendTransferLots({
   readonly visitMinutes: number;
   readonly applyTransitDiscount: boolean;
   readonly preferMongchon: boolean;
+  readonly corridor?: TransferCorridor;
+  readonly includeSubwayFare?: boolean;
 }): TransferLotRecommendation[] {
   const hour = Math.min(23, Math.max(0, Math.floor(targetHour)));
   const parkReferenceFee = estimateOlympicParkSmallFee(visitMinutes);
+  const subwayFare = includeSubwayFare ? SUBWAY_ROUND_TRIP_FARE : 0;
 
   const items: TransferLotRecommendation[] = [];
   for (const lot of dataset.lots) {
@@ -225,6 +250,9 @@ export function recommendTransferLots({
       transitDiscountEligible: meta.transitDiscountEligible,
     });
     const savingsVsPark = parkReferenceFee - fee.finalFee;
+    const totalCost = fee.finalFee + subwayFare;
+    const totalSavingsVsPark = parkReferenceFee - totalCost;
+    const corridorMatch = corridor !== 'all' && meta.corridorKey === corridor;
 
     const toneBonus = flow.tone === 'smooth' ? 25 : flow.tone === 'normal' ? 10 : -15;
     const netHeadroom = Math.max(-60, Math.min(100, -flow.net)) * 2;
@@ -243,9 +271,13 @@ export function recommendTransferLots({
       fee,
       parkReferenceFee,
       savingsVsPark,
+      corridorMatch,
+      subwayFare,
+      totalCost,
+      totalSavingsVsPark,
       score,
     });
   }
 
-  return items.sort((a, b) => b.score - a.score);
+  return items.sort((a, b) => Number(b.corridorMatch) - Number(a.corridorMatch) || b.score - a.score);
 }

@@ -4,7 +4,7 @@ import { formatDuration, formatNumber } from '../domain/calendar';
 import { GATES, SOURCES } from '../domain/constants';
 import { FEE_POLICIES } from '../domain/parkingFee';
 import { useParkingMemo, ZONE_PICKER_OPTIONS } from '../hooks/useParkingMemo';
-import type { DurationPreset } from '../hooks/useParkingMemo';
+import type { DurationPreset, MemoPrefill } from '../hooks/useParkingMemo';
 
 const DURATION_PRESETS: readonly [DurationPreset, string][] = [
   ['now', '현재 기준'],
@@ -22,7 +22,7 @@ const ENTRY_OFFSETS: readonly [number, string][] = [
   [120, '2시간 전'],
 ];
 
-export function ParkingMemo() {
+export function ParkingMemo({ prefill = null }: { readonly prefill?: MemoPrefill | null }) {
   const {
     savedMemo,
     lotName,
@@ -45,7 +45,7 @@ export function ParkingMemo() {
     clearMemo,
     exitCaption,
     breakdown,
-  } = useParkingMemo();
+  } = useParkingMemo(prefill);
 
   const isPresetZone = ZONE_PICKER_OPTIONS.some(opt => opt.label === lotName);
   const policy = FEE_POLICIES[vehicle];

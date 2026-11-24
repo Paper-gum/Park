@@ -95,6 +95,7 @@ export interface ParkingZone {
   readonly tip: string;
   readonly backup: string;
   readonly plannerVenue: string;
+  readonly isGeneralVisit?: boolean;
   readonly x: number;
   readonly y: number;
 }
@@ -158,13 +159,13 @@ export const PARKING_ZONES: readonly ParkingZone[] = Object.freeze([
     id: 'SOMA', code: '소마', title: '남3문 소마미술관 주차장', gateIndex: 3, type: '지상·지하 주차장',
     nearby: '소마미술관 · 조각공원 · 들꽃마루', walkNote: '소마미술관 도보 약 1~2분',
     tip: '공연장 밀집 구역과 분리되어 있어 미술관·공원 산책 방문객에게 비교적 한적합니다.',
-    backup: '만차 시 남4문 그린존 또는 남2문 P1A 이용', plannerVenue: '우리금융아트홀', x: 344, y: 552,
+    backup: '만차 시 남4문 그린존 또는 남2문 P1A 이용', plannerVenue: '우리금융아트홀', isGeneralVisit: true, x: 344, y: 552,
   },
   {
     id: 'GREEN', code: '그린존', title: '남4문 그린존 주차장', gateIndex: 4, type: '지상 주차장 · 전기차 충전',
     nearby: '평화의 광장 · 세계평화의문 · 몽촌해자', walkNote: '평화의 광장 도보 약 2분',
     tip: '평화의 광장·전기차 충전 이용 시 편리합니다. 실시간 3개 출입문 합계에는 포함되지 않습니다.',
-    backup: '만차 시 남3문 소마미술관 주차장 이용', plannerVenue: 'K-아트홀', x: 204, y: 500,
+    backup: '만차 시 남3문 소마미술관 주차장 이용', plannerVenue: 'K-아트홀', isGeneralVisit: true, x: 204, y: 500,
   },
 ]);
 
