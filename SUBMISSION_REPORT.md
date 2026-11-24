@@ -2,6 +2,8 @@
 
 - **출품 대상**: 2026년 한국체육산업개발(주) 공공데이터 활용 경진대회 (접수 마감: 2026년 12월 1일 18:00)
 - **심사 기준 대응**: 독창성 · 우수성(공공데이터 활용성 및 파급효과) · 구체성 및 실현가능성
+- **실배포 시연 URL**: https://park-frontend-mu.vercel.app/
+- **GitHub 저장소**: https://github.com/Paper-gum/Park
 
 ---
 
@@ -9,7 +11,7 @@
 
 올림픽공원은 KSPO DOME(약 12,000명), 올림픽홀(약 3,000명), 티켓링크 라이브 아레나(약 5,000명), 우리금융아트홀(약 1,200명) 등 대형 공연장과 생활체육 시설이 밀집해 있습니다. 2025년 정상 관측 247일 분석 결과 **공연일에는 비공연일 동시간대 대비 평균 +374대의 주차 수요가 급증**하며, 공식 전체 수용 기준(`2,800면`)을 초과하는 만차 일이 **24일(비공연일 2일의 12배)** 발생했습니다.
 
-**올팍 주차플랜**은 공식 공모 예시인 *"공연·날씨·입출차 정보를 활용한 혼잡도 예측과 분산 안내"* 를 실제 작동하는 웹·모바일 서비스로 구현해, 방문객이 **지금 남은 자리 → 방문일 예상 남은 자리 → 추천 도착/출차 시간 → 진입 출입문·대체 구역 → 예상 주차요금**까지 한 흐름으로 결정할 수 있도록 설계했습니다.
+**올팍 주차플랜**은 공식 공모 예시인 *"공연·날씨·입출차 정보를 활용한 혼잡도 예측과 분산 안내"* 를 실제 작동하는 웹·모바일 서비스로 구현해, 방문객이 **지금 남은 자리 → 방문일 예상 남은 자리 → 추천 도착/출차 시간(추가 요금 비교) → 진입 출입문·대체 구역 · 인근 환승 공영주차장 → 예상 주차요금**까지 한 흐름으로 결정할 수 있도록 설계했습니다.
 
 ---
 
@@ -21,7 +23,8 @@
 | --- | --- | --- | --- |
 | **핵심 과거 연계 데이터** | [한국체육산업개발 2025년 주차·공연·날씨 연계 데이터 (API_CPM_009)](https://www.data.go.kr/data/15164822/openapi.do) | 2026-11-22 수집 (`7,803건`) | 이상치 자동 정제 후 `5,926건(247일)`을 시간대별 혼잡도·남은 자리 예측 모델에 학습·검증 |
 | **실시간 주차 현황** | [KSPO 실시간 주차 API (`parkingorsApi.do`)](https://www.ksponco.or.kr/pubData/64?mid=a10106000000) | 20초 주기 실시간 폴링 | 동2·남2·북2문 합계(`parking_sum`) 기준 `2,200면` 대비 실시간 남은 자리·혼잡도 등급 표시 |
-| **공식 공연 목록** | [올림픽공원 공식 공연 안내](https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListText?mid=a20301010200) | 2026-11-22 스냅샷 (`12건`) | 방문일과 공연 기간이 겹치는 공연을 표시하고 공연장당 1회 기준 관람객 규모를 합산 |
+| **공식 공연 목록** | [올림픽공원 공식 공연 안내](https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListText?mid=a20301010200) | 2026-11-24 스냅샷 (`12건`) | 방문일과 공연 기간이 겹치는 공연을 표시하고 공연장당 1회 기준 관람객 규모를 합산 |
+| **타 기관 공영주차장 (서울시설공단)** | [서울시설공단 공영주차장 시간별 주차현황](https://www.sisul.or.kr/open_content/parking/) | `2025.06~2026.06` (`395일`) 전처리 (`transfer-parking.json`) | 인근 환승 4개소(천호역 `1,431`면·수서역 `568`면·잠실역 `357`면·복정역 `329`면) 입·출차 흐름 및 50% 환승할인(1급지 제외) 비교 *(실시간 잔여 면수 미제공 명시)* |
 | **기상 예보** | [Open-Meteo Hourly Forecast](https://open-meteo.com/en/docs) | 실시간 16일 시간별 예보 | 방문일 시간별 기온·강수 자동 반영 + `자동 예보 / 맑음 / 비` 3단 시나리오 비교 |
 | **주차 구역·요금 기준** | [올림픽공원 공식 주차·요금 안내](https://www.ksponco.or.kr/olympicpark/parkingInfo?mid=a20111000000) | 공식 고시 기준 | 11개 세부 구역(`P1A~P11·소마·그린존`) 분산 경로 및 소형/대형·50% 감면 요금 계산 |
 
@@ -53,14 +56,15 @@
 
 교차검증은 정제 후 데이터에서 같은 날짜를 하나의 fold에 배정했고, 동일 정제 평가 5,926건에 대해 정제 학습(136대)과 원본 전체 학습(206대)을 직접 비교해 8~9·11~12월 비정상 구간 제거의 실효성을 검증했습니다. 시계열 비교는 기준일(`2025-07-24`) 이전 기록만 학습에 사용해 동일 정제 관측값 1,200건으로 평가했습니다. 평가는 당시 관람객 수와 실측 기상을 입력으로 사용한 후향 검증이며, 3단계 분류는 공원 기준 2,800면 대비 60%·80%를 경계로 사용했습니다.
 
-### 3-2. 실효성 정량 계산 (2025년 정상 관측 247일 실측 근거)
+### 3-2. 실효성 정량 계산 (2025년 정상 관측 247일 및 타 기관 교차 실측 근거)
 
 | 분석 항목 | 실측 수치 | 서비스 적용 및 기대 효과 |
 | --- | --- | --- |
 | **공연 시간대 수요 충격** | 비공연일 동시간대 대비 평균 **+374대** (평균 최대 관람객 11,759명) | 공연일 사전 혼잡 경보 및 대중교통 전환 판단 근거 제공 |
 | **만차(2,800면 초과) 빈도** | 공연일 **24일** vs 비공연일 **2일** (**12배**) | 공식 수용(`2,800면`, 정상 관측 98백분위 2,766대와 일치) 기준 남은 자리 직접 표출 |
 | **도착 시간 분산 효과** | 시작 1시간 전 대비 **3시간 전 도착 시 평균 +250자리 여유** | 공연 1~3시간 전 예상 남은 자리 비교 카드로 조기 분산 입차 유도 |
-| **출차 시간 분산 효과** | 종료 직후 대비 **+1시간 평균 271대 감소**(중앙값 167대) / **+2시간 평균 374대 감소**(중앙값 259대) | 종료 직후/+1시간/+2시간 출차 비교로 출구 병목 해소 유도 |
+| **출차 시간 분산 효과** | 종료 직후 대비 **+1시간 평균 271대 감소**(중앙값 167대) / **+2시간 평균 374대 감소**(중앙값 259대) | 종료 직후/+1시간/+2시간 출차 비교 및 일 상한 도달 시 **"추가 요금 0원"** 판별 |
+| **인근 환승 주차 교차 분석 (`2025.06~` 만차 공연일 11일 `15:00~18:00`)** | 천호역 순 **-40.7대/h** · 복정역 순 **-19.6대/h** · 수서역 순 **-11.8대/h** | 공원 혼잡 80%↑ 시 지하철 1~3정거장 공영주차장 Park & Ride 분산 유도 |
 | **공휴일·다중공연 반영 효과** | 크리스마스(`12.25` 금) 공휴일 반영 시 평일 오예측 `2,097대 → 1,260대`(**837대 보정**), 토요일 단독(`12.05`) vs 3중 동시 공연(`11.28`) **+564대 차등 예측** | 실제 캘린더 일정과 동시 공연 혼잡도를 현실적으로 반영 |
 
 ### 3-3. 공연 시나리오 예시 (`2026-11-27` 금 · 조용필 + 다이나믹 듀오 일정 기간 겹침, 합산 추정 15,000명)
@@ -80,8 +84,8 @@
 
 ## 4. 주요 구현 기능 및 PC·모바일 UI/UX 설계
 
-- **주차 지도 (`frontend/components/ParkingMap.tsx`)**: 상단 대형 `지금 남은 자리` 히어로 카드, 혼잡도 배지·점유율 바, `"어디로 가시나요?"` 빠른 목적지 칩, **11개 세부 주차 구역(`P1A~P11·소마·그린존`)** 클릭 안내 및 API 한계 투명 고지.
-- **방문 혼잡도 예측 (`frontend/components/CongestionPlanner.tsx`, `frontend/components/planner/*`)**: 상단 2줄 간편 조건 바(원클릭 공연 칩 · 날짜/공휴일 · `자동 예보/맑음/비`), **추천 도착 시각 예상 남은 자리** 히어로 카드, `남은 자리/주차 대수` 전환 24시간 차트, 도착·출입문·출차 3단 비교 카드(정규 출차시간 `동2문 24시간 · 북2·남2문 22:30` 및 출차 대기시간 미제공 명시).
+- **주차 지도 (`frontend/components/ParkingMap.tsx`)**: 상단 대형 `지금 남은 자리` 히어로 카드, 혼잡도 배지·점유율 바, 혼잡(`80%↑`) 시 인근 환승 공영주차장 비교 배너, `"어디로 가시나요?"` 빠른 목적지 칩, **11개 세부 주차 구역(`P1A~P11·소마·그린존`)** 클릭 안내, 네이버지도·카카오맵 바로 열기 및 API 한계 투명 고지.
+- **방문 혼잡도 예측 (`frontend/components/CongestionPlanner.tsx`, `frontend/components/planner/*`)**: 상단 2줄 간편 조건 바(원클릭 공연 칩 + 모델 예측 기반 **`만차`/`혼잡`/`보통` 혼잡 배지** · 날짜/공휴일 · `자동 예보/맑음/비`), **추천 도착 시각 예상 남은 자리** 히어로 카드, `남은 자리/주차 대수` 전환 24시간 차트, 도착·출입문·출차 3단 비교 카드(소형 일 상한 도달 시 **"추가 요금 0원"** 자동 판별, 정규 출차시간 `동2문 24시간 · 북2·남2문 22:30` 및 출차 대기시간 미제공 명시), **서울시설공단 인근 공영주차장 4개소 Park & Ride 환승 추천 카드**(`TransferParkingPanel.tsx` · `3~6시간` · 환승 50% 할인 · 지도 앱 길찾기 연동).
 - **내 주차 메모 & 요금 계산기 (`frontend/components/ParkingMemo.tsx`)**: `소형/대형` · `일반/50% 감면` · `현재/+2/+3/+4/+6시간/출차 지정` 즉시 계산, 미래 방문 요금 미리 계산 지원, `localStorage` 위치 저장.
 - **모바일 최적화 (`frontend/style.css`)**: `720px` 이하 하단 고정 3탭 내비게이션(`env(safe-area-inset-bottom)`), 상단 실시간 잔여 배지, 가로 스와이프 칩, `44px+` 터치 타깃, iOS 자동 확대 방지(`16px` 입력 폰트).
 
@@ -90,15 +94,16 @@
 ## 5. 소프트웨어 아키텍처 (캡슐화·계층 분리) 및 최종 검증
 
 - **계층 분리 및 캡슐화**:
-  - `frontend/domain/` (`constants.ts`, `calendar.ts`, `parkingFee.ts`, `congestion.ts`): `Object.freeze` 기반 불변 카탈로그 및 순수 계산 함수로 UI와 비즈니스 규칙 완전 분리.
+  - `frontend/domain/` (`constants.ts`, `calendar.ts`, `parkingFee.ts`, `transferParking.ts`, `congestion.ts`): `Object.freeze` 기반 불변 카탈로그 및 순수 계산 함수로 UI와 비즈니스 규칙 완전 분리.
   - `frontend/services/` (`parkingModel.ts`, `storage.ts`, `apiClient.ts`): ES2022 `#private` 필드로 원천/정제 데이터·이웃 인덱스·검증 캐시를 은닉한 `ParkingCongestionModel`, 브라우저 저장소 I/O 및 레거시 스키마 정규화를 캡슐화한 `ParkingMemoStore`, 타임아웃·응답 검증·Vercel `/api/live-parking` fallback을 통합한 `parkApi`.
-  - `frontend/hooks/` (`useLiveParking`, `useWeatherForecast`, `useParkDatasets`, `useParkingMemo`) 및 `frontend/components/` (`ErrorBoundary`, `HeaderNav`, `ParkingMap`, `ParkingMemo`, `CongestionPlanner` + `planner/*`): `App.tsx`를 약 80줄 코디네이터로 경량화하고, 차트 모듈(`CongestionPlanner`)은 `React.lazy` 코드 스플리팅을 적용해 초기 번들을 **712 kB → 272 kB (`87 kB` gzip)** 로 62% 감축.
-- **배포·유지보수 정리 완료**: 미사용 `backend/` 폴더(Vertex AI 프록시·`nodemon` 취약점), 미사용 `frontend/.env`, 미사용 패키지(`@google/genai`, `framer-motion`, `concurrently`)를 모두 제거해 `npm audit` 취약점 **0건** 달성. [`vercel.json`](vercel.json) 및 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 구성 완료, 기획서 초안은 [`PROPOSAL_DRAFT.md`](PROPOSAL_DRAFT.md) 참조.
+  - `scripts/`: `build-transfer-parking.mjs`(타 기관 CSV 교차 집계), `sync-data.mjs`(공공데이터포털·공연 일정 갱신), `verify-domain.mjs`(14종 단위 검증).
+  - `frontend/hooks/` (`useLiveParking`, `useWeatherForecast`, `useParkDatasets`, `useParkingMemo`) 및 `frontend/components/` (`ErrorBoundary`, `HeaderNav`, `ParkingMap`, `ParkingMemo`, `CongestionPlanner` + `planner/*`): `App.tsx`를 약 80줄 코디네이터로 경량화하고, 차트 모듈(`CongestionPlanner`)은 `React.lazy` 코드 스플리팅을 적용해 초기 번들을 **712 kB → 276 kB (`88 kB` gzip)** 로 61% 감축.
+- **배포·유지보수 정리 완료**: 미사용 `backend/` 폴더(Vertex AI 프록시·`nodemon` 취약점), 미사용 `frontend/.env`, 미사용 패키지(`@google/genai`, `framer-motion`, `concurrently`)를 모두 제거해 `npm audit` 취약점 **0건** 달성. [`vercel.json`](vercel.json) 및 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 구성, GitHub(`https://github.com/Paper-gum/Park`) 및 Vercel 실배포 완료, 기획서 초안은 [`PROPOSAL_DRAFT.md`](PROPOSAL_DRAFT.md) 참조.
 
 | 항목 | 상태 | 확인 결과 |
 | --- | :---: | --- |
 | **Strict 타입 체크** | 완료 | `npm run typecheck` (`strict`, `noUnusedLocals`, `noUnusedParameters`) 0오류 |
-| **자동 단위 테스트** | 완료 | `npm test` (`scripts/verify-domain.mjs`) 도메인·요금·저장소·모델 10/10 통과 |
-| **코드 스플리팅 빌드** | 완료 | `npm run build` (`frontend/dist`) 통과, 500 kB 경고 0건 |
+| **자동 단위 테스트** | 완료 | `npm test` (`scripts/verify-domain.mjs`) 도메인·요금·환승·지도링크·저장소·모델 **14/14 통과** |
+| **코드 스플리팅 빌드** | 완료 | `npm run build` (`frontend/dist`) 통과, 500 kB 경고 0건 (`index` `88 kB` gzip) |
 | **의존성·보안 검증** | 완료 | `npm ci` 재현 및 `npm audit` 취약점 0건 · `KCISA_SERVICE_KEY` 빌드 및 Git 미포함 확인 |
-| **제출 직전 확인** | 사용자 확인 | 1) GitHub 푸시 & Vercel Import 배포 확인 (`.env.local`, `node_modules/`는 `.gitignore` 자동 제외)<br>2) 마감(12/1 18:00) 직전 `npm run data:events && npm run build` 후 푸시<br>3) [`PROPOSAL_DRAFT.md`](PROPOSAL_DRAFT.md) 기반 참가신청서 + 개인정보 동의서 작성 후 `data@ksponco.or.kr` 접수 |
+| **실배포 · 제출 준비** | 완료 / 확인 | 1) GitHub 푸시(`Paper-gum/Park`) & Vercel 배포(`https://park-frontend-mu.vercel.app/`) 완료<br>2) 마감(12/1 18:00) 직전 `npm run data:events && npm run build` 후 푸시<br>3) [`PROPOSAL_DRAFT.md`](PROPOSAL_DRAFT.md) 기반 참가신청서 + 개인정보 동의서 작성 후 `data@ksponco.or.kr` 접수 |

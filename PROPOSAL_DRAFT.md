@@ -85,7 +85,7 @@
 ## 5. 운영·유지보수 및 확장 계획 (심사 항목: 구체성 및 실현가능성)
 
 ### 5-1. 무비용·저부하 서버리스 상용 운영 구조
-- **정적 웹 + 경량 CDN 아키텍처**: 외부 AI 서버·DB 비용이나 API 키 브라우저 노출 없이 정적 번들(초기 번들 `87 kB` gzip)만으로 구동되며, Vercel Edge 리라이트(`/api/live-parking`)를 통해 호스팅 도메인에서도 실시간 주차 API CORS 이슈 없이 안정 조회 가능합니다.
+- **정적 웹 + 경량 CDN 아키텍처**: 외부 AI 서버·DB 비용이나 API 키 브라우저 노출 없이 정적 번들(초기 번들 `88 kB` gzip)만으로 구동되며, Vercel Edge 리라이트(`/api/live-parking`)를 통해 호스팅 도메인에서도 실시간 주차 API CORS 이슈 없이 안정 조회 가능합니다.
 - **코드 품질·자동화 CI**: `domain / services / hooks / components` 계층 분리, Strict TypeScript 검사(`npm run typecheck`), 단위 검증 14종(`npm test`), GitHub Actions CI(`.github/workflows/ci.yml`)를 통해 배포 무결성을 자동 검증합니다.
 
 ### 5-2. 데이터 최신화 및 향후 확장 로드맵
