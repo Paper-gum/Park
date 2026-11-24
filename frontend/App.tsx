@@ -4,6 +4,7 @@ import { HeaderNav, MobileBottomNav } from './components/HeaderNav';
 import type { AppPage } from './components/HeaderNav';
 import { ParkingMap } from './components/ParkingMap';
 import { ParkingMemo } from './components/ParkingMemo';
+import { PwaBanners } from './components/PwaBanners';
 import type { PlannerPrefill, UrlPlanParams } from './components/CongestionPlanner';
 import { koreaDate, koreaHour } from './domain/calendar';
 import { matchVenue, type VenueInfo } from './domain/constants';
@@ -11,6 +12,7 @@ import { summarizeShortTermTrend } from './domain/congestion';
 import { useLiveParking } from './hooks/useLiveParking';
 import { useParkDatasets } from './hooks/useParkDatasets';
 import type { MemoPrefill } from './hooks/useParkingMemo';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { useWeatherForecast } from './hooks/useWeatherForecast';
 
 // Lazy-load the Recharts-powered planner so initial Map view loads fast on mobile
@@ -54,6 +56,7 @@ export default function App() {
   const live = useLiveParking();
   const forecastWeather = useWeatherForecast();
   const datasets = useParkDatasets();
+  const pwa = usePwaInstall();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -99,7 +102,8 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div className="site-shell">
-        <HeaderNav page={page} onChangePage={setPage} live={live} />
+        <HeaderNav page={page} onChangePage={setPage} live={live} pwa={pwa} />
+        <PwaBanners pwa={pwa} />
 
         <main className="content">
           {page === 'map' ? (

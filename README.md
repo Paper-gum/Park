@@ -4,6 +4,15 @@
 
 * **실배포 시연 URL**: https://park-frontend-mu.vercel.app/
 
+## 홈 화면에 앱 설치
+
+최신 빌드를 HTTPS에 배포하면 홈 화면에서 올팍 주차플랜을 독립 창으로 실행할 수 있습니다.
+
+- Android Chrome에서 배포 주소 열기 → 메뉴 → 홈 화면에 추가 → 설치
+- iPhone Safari에서 배포 주소 열기 → 공유 → 홈 화면에 추가 → 웹 앱으로 열기 활성화 → 추가
+
+로컬에서 확인하려면 `npm run build` 후 `npm run preview --workspace frontend`로 빌드를 실행합니다. 실시간 주차 현황, 최신 공연 일정 및 날씨를 조회하려면 인터넷 연결이 필요합니다.
+
 ## 실행 및 검증
 
 Node.js 22.12 이상이 필요합니다.
@@ -12,8 +21,8 @@ Node.js 22.12 이상이 필요합니다.
 npm ci
 npm run dev        # http://localhost:5173/
 npm run typecheck  # strict TypeScript 검사 (frontend/tsconfig.json)
-npm test           # 도메인·요금·환승·저장소·예측 모델 19개 단위 검증
-npm run build      # 정적 빌드 산출물: frontend/dist (초기 번들 90.6 kB gzip)
+npm test           # 도메인·요금·환승·저장소·예측 모델·PWA 20개 단위 검증
+npm run build      # 정적 빌드 산출물: frontend/dist (초기 번들 92.29 kB gzip · PWA 오프라인 지원)
 ```
 
 개발 및 정적/Vercel 배포에 데이터 서비스 키나 외부 AI 인증이 필요하지 않습니다.
@@ -34,7 +43,7 @@ npm run build      # 정적 빌드 산출물: frontend/dist (초기 번들 90.6 
 ├── scripts/
 │   ├── build-transfer-parking.mjs # 서울시설공단 CSV ↔ 올림픽공원 만차일 교차 집계 생성
 │   ├── sync-data.mjs        # 공공데이터포털 과거 기록 및 3개월치 공식 공연 일정(AJAX) 갱신
-│   └── verify-domain.mjs    # 도메인·요금·환승·저장소·예측 모델·실시간 융합 자동 검증 (19개)
+│   └── verify-domain.mjs    # 도메인·요금·환승·저장소·예측 모델·실시간 융합·PWA 자동 검증 (20개)
 ├── PROPOSAL_DRAFT.md        # 2026 경진대회 참가신청서(기획서) 초안
 ├── SUBMISSION_REPORT.md     # 상세 검증 및 기술 보고서
 └── frontend/

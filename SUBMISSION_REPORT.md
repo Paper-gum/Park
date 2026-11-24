@@ -96,14 +96,14 @@
 - **계층 분리 및 캡슐화**:
   - `frontend/domain/` (`constants.ts`, `calendar.ts`, `parkingFee.ts`, `transferParking.ts`, `congestion.ts`): `Object.freeze` 기반 불변 카탈로그 및 순수 계산 함수로 UI와 비즈니스 규칙 완전 분리.
   - `frontend/services/` (`parkingModel.ts`, `storage.ts`, `apiClient.ts`): ES2022 `#private` 필드로 원천/정제 데이터·이웃 인덱스·검증 캐시를 은닉한 `ParkingCongestionModel`, 브라우저 저장소 I/O 및 레거시 스키마 정규화를 캡슐화한 `ParkingMemoStore`, 타임아웃·응답 검증·Vercel `/api/live-parking` fallback을 통합한 `parkApi`.
-  - `scripts/`: `build-transfer-parking.mjs`(타 기관 CSV 교차 집계), `sync-data.mjs`(공공데이터포털·3개월치 공식 공연 일정 AJAX 갱신), `verify-domain.mjs`(19종 단위 검증).
-  - `frontend/hooks/` (`useLiveParking`, `useWeatherForecast`, `useParkDatasets`, `useParkingMemo`) 및 `frontend/components/` (`ErrorBoundary`, `HeaderNav`, `ParkingMap`, `ParkingMemo`, `CongestionPlanner` + `planner/*`): `App.tsx` 코디네이터와 `React.lazy` 코드 스플리팅을 통해 초기 번들을 **`282.08 kB` (`90.60 kB` gzip)** 로 유지.
+  - `scripts/`: `build-transfer-parking.mjs`(타 기관 CSV 교차 집계), `sync-data.mjs`(공공데이터포털·3개월치 공식 공연 일정 AJAX 갱신), `verify-domain.mjs`(20종 단위 검증).
+  - `frontend/hooks/` (`useLiveParking`, `useWeatherForecast`, `useParkDatasets`, `useParkingMemo`, `usePwaInstall`) 및 `frontend/components/` (`ErrorBoundary`, `HeaderNav`, `PwaBanners`, `ParkingMap`, `ParkingMemo`, `CongestionPlanner` + `planner/*`): `App.tsx` 코디네이터, `React.lazy` 코드 스플리팅, PWA 오프라인 Service Worker(`sw.js`) 적용 및 초기 번들을 **`287.56 kB` (`92.29 kB` gzip)** 로 유지.
 - **배포·유지보수 정리 완료**: 미사용 `backend/` 폴더(Vertex AI 프록시·`nodemon` 취약점), 미사용 `frontend/.env`, 미사용 패키지(`@google/genai`, `framer-motion`, `concurrently`)를 모두 제거해 `npm audit` 취약점 **0건** 달성. [`vercel.json`](vercel.json), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 및 [`.github/workflows/refresh-events.yml`](.github/workflows/refresh-events.yml) 구성, GitHub(`https://github.com/Paper-gum/Park`) 및 Vercel 실배포 완료, 기획서 초안은 [`PROPOSAL_DRAFT.md`](PROPOSAL_DRAFT.md) 참조.
 
 | 항목 | 상태 | 확인 결과 |
 | --- | :---: | --- |
 | **Strict 타입 체크** | 완료 | `npm run typecheck` (`strict`, `noUnusedLocals`, `noUnusedParameters`) 0오류 |
-| **자동 단위 테스트** | 완료 | `npm test` (`scripts/verify-domain.mjs`) 도메인·요금·환승·지도링크·저장소·모델·실시간 융합 **19/19 통과** |
-| **코드 스플리팅 빌드** | 완료 | `npm run build` (`frontend/dist`) 통과, 500 kB 경고 0건 (`index` `90.60 kB` gzip) |
+| **자동 단위 테스트** | 완료 | `npm test` (`scripts/verify-domain.mjs`) 도메인·요금·환승·지도링크·저장소·모델·실시간 융합·PWA **20/20 통과** |
+| **코드 스플리팅 빌드** | 완료 | `npm run build` (`frontend/dist`) 통과, 500 kB 경고 0건 (`index` `92.29 kB` gzip) |
 | **의존성·보안 검증** | 완료 | `npm ci` 재현 및 `npm audit` 취약점 0건 · `KCISA_SERVICE_KEY` 빌드 및 Git 미포함 확인 |
 | **실배포 · 제출 준비** | 완료 / 확인 | 1) GitHub 푸시(`Paper-gum/Park`) & Vercel 배포(`https://park-frontend-mu.vercel.app/`) 완료<br>2) 마감(12/1 18:00) 직전 `npm run data:events && npm run build` 후 푸시<br>3) [`PROPOSAL_DRAFT.md`](PROPOSAL_DRAFT.md) 기반 참가신청서 + 개인정보 동의서 작성 후 `data@ksponco.or.kr` 접수 |

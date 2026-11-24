@@ -78,7 +78,7 @@ export interface GateInfo {
 
 export const GATES: readonly GateInfo[] = Object.freeze([
   { name: '북2문', areas: 'P4 · P5', nearby: '올림픽수영장 · KSPO DOME', defaultVenue: 'KSPO DOME', defaultZoneId: 'P5', inLiveSum: true, tone: '#2563eb', x: 50, y: 10 },
-  { name: '동2문', areas: 'P1B · P2 · P3 · P11', nearby: '올림픽홀 · KSPO DOME · 테니스경기장', defaultVenue: '올림픽홀', defaultZoneId: 'P2', inLiveSum: true, tone: '#0f766e', x: 89, y: 47 },
+  { name: '동2문', areas: 'P1B · P2 · P3 · P11', nearby: '올림픽홀 · KSPO DOME · 테니스경기장', defaultVenue: '올림픽홀', defaultZoneId: 'P2', inLiveSum: true, tone: '#0f766e', x: 91, y: 56 },
   { name: '남2문', areas: 'P1A · P6 · P7', nearby: '우리금융아트홀 · 티켓링크 라이브 아레나 · K-아트홀', defaultVenue: '우리금융아트홀', defaultZoneId: 'P7', inLiveSum: true, tone: '#d97706', x: 64, y: 89 },
   { name: '남3문', areas: '소마 지상·지하', nearby: '소마미술관 · 조각공원', defaultVenue: '우리금융아트홀', defaultZoneId: 'SOMA', inLiveSum: false, tone: '#9333ea', x: 39, y: 89 },
   { name: '남4문', areas: '그린존', nearby: '평화의 광장 · 세계평화의문 · 전기차 충전', defaultVenue: 'K-아트홀', defaultZoneId: 'GREEN', inLiveSum: false, tone: '#16a34a', x: 19, y: 81 },
@@ -123,7 +123,7 @@ export const PARKING_ZONES: readonly ParkingZone[] = Object.freeze([
     id: 'P11', code: 'P11', title: 'P11 주차장 (테니스경기장)', gateIndex: 1, type: '지상 주차장',
     nearby: '올림픽테니스경기장 · 올림픽홀', walkNote: '테니스경기장 도보 약 1~2분',
     tip: '동2문 동측 외곽에 있어 테니스 대회·행사 방문객 동선에 최적화되어 있습니다.',
-    backup: '만차 시 P2·P3 구역 이용', plannerVenue: '올림픽테니스경기장', x: 814, y: 326,
+    backup: '만차 시 P2·P3 구역 이용', plannerVenue: '올림픽테니스경기장', x: 794, y: 288,
   },
   {
     id: 'P2', code: 'P2', title: 'P2 주차장 (올림픽홀 지하)', gateIndex: 1, type: '지하·지상 주차장',

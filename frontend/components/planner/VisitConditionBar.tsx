@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronUp, CloudSun, SlidersHorizontal } from 'lucide-react';
 import { formatNumber, koreaDate, shortDate } from '../../domain/calendar';
 import type { CongestionStatus } from '../../domain/congestion';
@@ -62,6 +63,18 @@ export function VisitConditionBar(props: VisitConditionBarProps) {
     autoAudience, effectiveAudience, manualAudienceNum, venue, onSelectShowtime,
   } = props;
 
+  const [expandedEvents, setExpandedEvents] = useState(false);
+  const COLLAPSED_LIMIT = 5;
+  const visibleEvents = (() => {
+    if (expandedEvents || upcomingEvents.length <= COLLAPSED_LIMIT) return upcomingEvents;
+    const base = upcomingEvents.slice(0, COLLAPSED_LIMIT);
+    if (activeEvent && !base.some(item => item.id === activeEvent.id)) {
+      return [...base.slice(0, COLLAPSED_LIMIT - 1), activeEvent];
+    }
+    return base;
+  })();
+  const hiddenCount = Math.max(0, upcomingEvents.length - visibleEvents.length);
+
   return (
     <section className="panel condition-bar" aria-label="방문 조건 간편 선택">
       <div className="condition-row-top">
@@ -76,7 +89,7 @@ export function VisitConditionBar(props: VisitConditionBarProps) {
             </span>
           </div>
           <div className="event-chips">
-            {upcomingEvents.map(event => {
+            {visibleEvents.map(event => {
               const chipBadge = eventBadges.get(event.id);
               return (
                 <button
@@ -89,13 +102,23 @@ export function VisitConditionBar(props: VisitConditionBarProps) {
                   <strong>{shortDate(event.startDate)}</strong>
                   <span>{shortenTitle(event.title)}</span>
                   {chipBadge && (
-                    <em className={`chip-tone ${chipBadge.tone}`}>
+                    <span className={`chip-status ${chipBadge.tone}`}>
+                      <i className="chip-dot" aria-hidden="true" />
                       {chipBadge.tone === 'full' ? '만차' : chipBadge.label}
-                    </em>
+                    </span>
                   )}
                 </button>
               );
             })}
+            {upcomingEvents.length > COLLAPSED_LIMIT && (
+              <button
+                type="button"
+                className="event-chip event-more-chip"
+                onClick={() => setExpandedEvents(prev => !prev)}
+              >
+                {expandedEvents ? '접기' : `+${hiddenCount}개 더보기`}
+              </button>
+            )}
             <button
               type="button"
               className="event-chip manual"

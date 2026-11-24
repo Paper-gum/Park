@@ -85,8 +85,8 @@
 ## 5. 운영·유지보수 및 확장 계획 (심사 항목: 구체성 및 실현가능성)
 
 ### 5-1. 무비용·저부하 서버리스 상용 운영 구조
-- **정적 웹 + 경량 CDN 아키텍처**: 외부 AI 서버·DB 비용이나 API 키 브라우저 노출 없이 정적 번들(초기 번들 `90.6 kB` gzip)만으로 구동되며, Vercel Edge 리라이트(`/api/live-parking`)를 통해 호스팅 도메인에서도 실시간 주차 API CORS 이슈 없이 안정 조회 가능합니다.
-- **코드 품질·자동화 CI**: `domain / services / hooks / components` 계층 분리, Strict TypeScript 검사(`npm run typecheck`), 단위 검증 19종(`npm test`), GitHub Actions CI(`.github/workflows/ci.yml`) 및 일일 공연 일정 자동 갱신(`.github/workflows/refresh-events.yml`)을 통해 배포 무결성과 12월 이후 일정 최신성을 자동 유지합니다.
+- **정적 웹 + PWA 오프라인 앱 아키텍처**: 외부 AI 서버·DB 비용이나 API 키 브라우저 노출 없이 정적 번들(초기 번들 `92.29 kB` gzip)과 Service Worker(`sw.js`)·웹 매니페스트(`manifest.webmanifest`)를 결합해 모바일 홈 화면 앱 설치 및 공연장 내부 오프라인 동작을 지원하며, Vercel Edge 리라이트(`/api/live-parking`)로 실시간 주차 API CORS 이슈 없이 안정 조회 가능합니다.
+- **코드 품질·자동화 CI**: `domain / services / hooks / components` 계층 분리, Strict TypeScript 검사(`npm run typecheck`), 단위 검증 20종(`npm test`), GitHub Actions CI(`.github/workflows/ci.yml`) 및 일일 공연 일정 자동 갱신(`.github/workflows/refresh-events.yml`)을 통해 배포 무결성과 12월 이후 일정 최신성을 자동 유지합니다.
 
 ### 5-2. 데이터 최신화 및 향후 확장 로드맵
 - **단기 (대회 접수~연말)**: `npm run data:events`, `npm run data:transfer`, `npm run data:history` 스크립트(또는 GitHub Actions 주간 스케줄)로 신규 공연·인근 환승 통계·연도별 입출차 데이터를 코드 수정 없이 갱신.

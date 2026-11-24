@@ -177,6 +177,16 @@ export function ParkingMap({ live, shortTermTrend, selectedZoneId, onSelectZone,
                     style={{ color: gateTone }}
                     transform={`translate(${zone.x} ${zone.y})`}
                   >
+                    {selected && (
+                      <rect
+                        className="lot-ring"
+                        x={-width / 2 - 4}
+                        y="-18"
+                        width={width + 8}
+                        height="36"
+                        rx="10"
+                      />
+                    )}
                     <rect x={-width / 2} y="-14" width={width} height="28" rx="7" />
                     <text y="5" textAnchor="middle">{zone.code}</text>
                   </g>

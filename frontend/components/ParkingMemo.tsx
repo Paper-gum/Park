@@ -76,19 +76,21 @@ export function ParkingMemo({ prefill = null }: { readonly prefill?: MemoPrefill
           </div>
 
           <div className="calc-controls">
-            <div className="control-group">
-              <span className="control-label"><Car size={14} aria-hidden="true" /> 차량 구분</span>
-              <div className="segment-group" role="group" aria-label="차량 구분 선택">
-                <button type="button" aria-pressed={vehicle === 'small'} onClick={() => selectVehicle('small')}>소형차</button>
-                <button type="button" aria-pressed={vehicle === 'large'} onClick={() => selectVehicle('large')}>대형차</button>
+            <div className="calc-top-pair">
+              <div className="control-group">
+                <span className="control-label"><Car size={14} aria-hidden="true" /> 차량 구분</span>
+                <div className="segment-group" role="group" aria-label="차량 구분 선택">
+                  <button type="button" aria-pressed={vehicle === 'small'} onClick={() => selectVehicle('small')}>소형차</button>
+                  <button type="button" aria-pressed={vehicle === 'large'} onClick={() => selectVehicle('large')}>대형차</button>
+                </div>
               </div>
-            </div>
 
-            <div className="control-group">
-              <span className="control-label">요금 감면</span>
-              <div className="segment-group" role="group" aria-label="요금 감면 선택">
-                <button type="button" aria-pressed={!discount} onClick={() => selectDiscount(false)}>일반 요금</button>
-                <button type="button" aria-pressed={discount} onClick={() => selectDiscount(true)}>50% 감면</button>
+              <div className="control-group">
+                <span className="control-label">요금 감면</span>
+                <div className="segment-group" role="group" aria-label="요금 감면 선택">
+                  <button type="button" aria-pressed={!discount} onClick={() => selectDiscount(false)}>일반 요금</button>
+                  <button type="button" aria-pressed={discount} onClick={() => selectDiscount(true)}>50% 감면</button>
+                </div>
               </div>
             </div>
 
@@ -122,20 +124,23 @@ export function ParkingMemo({ prefill = null }: { readonly prefill?: MemoPrefill
             )}
           </div>
 
-          <div className="fee-hero">
-            <div className="fee-hero-top">
-              <span>{policy.label}{discount ? ' · 50% 감면' : ''} · {exitCaption}</span>
-              {breakdown && <strong>{formatDuration(breakdown.durationMs)} 주차</strong>}
+          <div className="fee-hero fee-ticket">
+            <div className="fee-ticket-bar">
+              <span>{policy.label}{discount ? ' · 50% 감면' : ''}</span>
+              <strong>{breakdown ? formatDuration(breakdown.durationMs) : '0분'} 이용</strong>
             </div>
-            <div className="fee-amount-row">
-              <strong className="fee">{breakdown ? `${formatNumber(breakdown.fee)}원` : '—'}</strong>
-              {discount && breakdown && breakdown.rawFee > 0 && <span className="fee-strike">정가 {formatNumber(breakdown.rawFee)}원</span>}
+            <div className="fee-ticket-body">
+              <span className="fee-ticket-caption">{exitCaption}</span>
+              <div className="fee-amount-row">
+                <strong className="fee">{breakdown ? `${formatNumber(breakdown.fee)}원` : '—'}</strong>
+                {discount && breakdown && breakdown.rawFee > 0 && <span className="fee-strike">정가 {formatNumber(breakdown.rawFee)}원</span>}
+              </div>
+              {breakdown?.isFreeGrace && (
+                <p className="fee-hint">
+                  입차 후 10분 이내는 무료입니다. 위에서 <strong>+2시간 / +3시간 / +4시간</strong>을 눌러 예상 요금을 미리 확인해 보세요.
+                </p>
+              )}
             </div>
-            {breakdown?.isFreeGrace && (
-              <p className="fee-hint">
-                입차 후 10분 이내는 무료입니다. 위에서 <strong>+2시간 / +3시간 / +4시간</strong>을 눌러 예상 요금을 미리 확인해 보세요.
-              </p>
-            )}
           </div>
 
           {savedMemo ? (

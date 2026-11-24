@@ -408,4 +408,20 @@ test('TransferParking: prioritizes selected corridor and adds subway round-trip 
   );
 });
 
+// 9. PWA manifest & offline asset integrity tests
+test('PWA: manifest.webmanifest, service worker, and all app icons exist and are valid', () => {
+  const publicDir = new URL('../frontend/public/', import.meta.url);
+  const manifest = JSON.parse(fs.readFileSync(new URL('manifest.webmanifest', publicDir), 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.shortcuts.length, 3);
+  assert.ok(manifest.icons.length >= 3);
+  for (const icon of manifest.icons) {
+    const rel = icon.src.replace(/^\//, '');
+    assert.ok(fs.existsSync(new URL(rel, publicDir)), `Missing PWA icon: ${rel}`);
+  }
+  assert.ok(fs.existsSync(new URL('sw.js', publicDir)), 'Missing service worker sw.js');
+  assert.ok(fs.existsSync(new URL('icons/apple-touch-icon.png', publicDir)), 'Missing apple-touch-icon.png');
+  assert.ok(fs.existsSync(new URL('icons/favicon.svg', publicDir)), 'Missing favicon.svg');
+});
+
 console.log(`\nAll ${passed} tests passed.`);
