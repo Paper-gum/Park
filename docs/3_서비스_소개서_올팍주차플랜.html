@@ -755,8 +755,8 @@
         <rect x="1042" y="86" width="46" height="133" fill="#c2410c" />
         <text x="1065" y="298" text-anchor="middle" font-size="12.5" font-weight="800" fill="#c2410c">12월</text>
 
-        <text x="757" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#b45309">8~9월 약 1/4 스케일 부분집계 (58일)</text>
-        <text x="1021" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#c2410c">11~12월 미집계 구간 (39일)</text>
+        <text x="757" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#b45309">8~9월 집중 구간 (구간 내 58일 / 전체 61일)</text>
+        <text x="1021" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#c2410c">11~12월 집중 구간 (구간 내 39일 / 전체 44일)</text>
       </svg>
 
       <div class="strip-3">
@@ -832,7 +832,7 @@
         <span class="section-note">서울시설공단 공영주차장 교차 분석</span>
       </div>
       <h2 class="title">올림픽공원이 만차였던 날, 지하철 2~3정거장 밖 공영주차장은 오히려 자리가 났습니다</h2>
-      <p class="lead">서울시설공단 395일 시간별 통계(2025.06~2026.06)를 올림픽공원 만차 공연일 11일(15~18시)과 날짜·시간 단위로 교차 분석했습니다.</p>
+      <p class="lead">서울시설공단 데이터 기간(2025.06~2026.06)과 겹치는 올림픽공원 만차 공연일 11일(15~18시)을 날짜·시간 단위로 교차 분석했습니다.</p>
     </div>
 
     <div class="main">
@@ -952,9 +952,9 @@
             <tbody>
               <tr><td>전체 시간대</td><td>5,926건</td><td class="num accent-num">136대</td><td class="num">183대</td><td class="num">오차 25.7% 감소</td></tr>
               <tr><td>공연 있는 시간대</td><td>929건</td><td class="num accent-num">326대</td><td class="num">403대</td><td class="num">오차 19.1% 감소</td></tr>
-              <tr><td>하반기(7/24~) 따로 확인</td><td>1,200건</td><td class="num accent-num">207대</td><td class="num">225대</td><td class="num">오차 8.0% 감소</td></tr>
+              <tr><td>하반기(7/24~) 따로 확인</td><td>1,200건</td><td class="num accent-num">207대</td><td class="num">225대</td><td class="num">오차 8.0% 감소 (상반기 학습에 8~9·11~12월 이상 없음)</td></tr>
               <tr><td>하반기 공연 시간대</td><td>196건</td><td class="num accent-num">444대</td><td class="num">503대</td><td class="num">오차 11.7% 감소</td></tr>
-              <tr><td>여유·보통·혼잡 등급 일치</td><td>5,926건</td><td class="num accent-num">86.8%</td><td class="num">항상 여유 64.4%</td><td class="num">혼잡 재현율 58.1%</td></tr>
+              <tr><td>여유·보통·혼잡 등급 일치</td><td>5,926건</td><td class="num accent-num">86.8%</td><td class="num">항상 여유 64.4%</td><td class="num">혼잡 정밀도 76.1% · 재현율 58.1%</td></tr>
             </tbody>
           </table>
         </div>
@@ -984,21 +984,21 @@
           <div>
             <div class="big-stat">
               <div class="val blue">+250자리</div>
-              <div class="lbl">공연 시작 3시간 전 조기 입차 여유</div>
-              <div class="desc">2025년 공연일 기준 시작 1시간 전 대비 평균 추가 확보 면수</div>
+              <div class="lbl">주말·공휴일 중심 3시간 전 조기 입차 여유</div>
+              <div class="desc">2025년 공연일 기준 시작 1시간 전 대비 평균 추가 확보 (평일 저녁은 퇴근 후 해소)</div>
             </div>
             <div class="big-stat">
-              <div class="val blue">-271대 / -374대</div>
+              <div class="val blue">평균 -271대 / -374대</div>
               <div class="lbl">공연 종료 1시간 · 2시간 후 출차 시 감소</div>
               <div class="desc">종료 직후 대비 주차 대수 감소 (중앙값 167대 · 259대 감소)</div>
             </div>
             <div class="big-stat">
               <div class="val">추가 요금 0원</div>
               <div class="lbl">일 최대 요금(소형 20,000원) 도달 시 자동 안내</div>
-              <div class="desc">이미 일 상한에 도달한 경우 출차를 늦춰도 추가 주차비가 발생하지 않음</div>
+              <div class="desc">당일(00~24시) 일 상한에 이미 닿은 경우 출차를 늦춰도 추가 요금 없음</div>
             </div>
           </div>
-          <p style="margin:0;font-size:12.5px;color:#4b5563;">크리스마스 공휴일 적용 시 평일 오예측 대비 837대 보정, 토요일 단독 대비 3중 동시 공연 +564대 차등 예측</p>
+          <p style="margin:0;font-size:12px;color:#4b5563;line-height:1.45;">공휴일 반영 시 크리스마스 오예측 837대 보정 · 단독 대비 3중 동시 공연 +564대 차등 예측</p>
         </div>
 
         <div style="display:flex;flex-direction:column;justify-content:space-between;">
@@ -1020,7 +1020,7 @@
           </div>
 
           <div class="note-box">
-            <strong>사례 해석:</strong> 16:00 조기 입차 후 관람 뒤 22:00에 출차하면 소형 일 상한(20,000원)에 도달해 종료 직후(21:30) 출차 대비 추가 요금 없이 혼잡을 피할 수 있습니다.
+            <strong>사례 해석:</strong> 금요일 평일 공연은 16~18시 퇴근 차량이 빠진 뒤 18~19시 여유가 늘며, <strong>15:30 이전 조기 입차</strong> 시 21:30 이미 일 상한(20,000원)에 도달해 22:00 출차해도 추가 요금이 0원입니다(16:00 입차 시에도 추가 +800원 수준).
           </div>
         </div>
       </div>
@@ -1052,11 +1052,11 @@
               <li><strong>휴대폰 앱처럼 설치 &amp; 오프라인 사용:</strong> 홈 화면에 앱으로 추가할 수 있고, 통신이 약한 공연장 안에서도 저장한 주차 위치와 요금 계산기를 바로 열 수 있습니다.</li>
               <li><strong>유료 서버 비용 0원:</strong> 별도 유료 클라우드나 DB 없이 브라우저에서 바로 계산되므로 학기·대회가 끝나도 서비스가 닫히지 않습니다.</li>
               <li><strong>매일 아침 공연 일정 자동 갱신:</strong> 매일 오전 10시마다 공식 홈페이지의 향후 3개월 공연 일정을 자동으로 확인해 새 공연을 반영합니다.</li>
-              <li><strong>계산 오류 자동 점검:</strong> 주차요금·공휴일·환승할인·남3/남4문 구분 등 21가지 테스트를 통과해야만 배포되도록 묶어 두었습니다.</li>
+              <li><strong>배포 전 계산 오류 자동 점검:</strong> 요금·공휴일·환승할인·남3/남4문 구분 등 21가지 테스트를 배포 전 점검하고 GitHub CI로 자동 검증합니다.</li>
             </ul>
           </div>
           <div class="note-box">
-            <strong>보안 기준:</strong> 공공데이터포털 인증키(KCISA_SERVICE_KEY)는 로컬 수집 스크립트에만 사용하며, 배포 번들과 Git 저장소에는 포함하지 않습니다.
+            <strong>보안 및 호출 구조:</strong> 과거 이력 수집용 인증키는 로컬 수집 시에만 쓰며 배포 저장소에 포함하지 않고, 실시간 주차 API는 Vercel 서버리스 프록시(20초 캐시)로 호출합니다.
           </div>
         </div>
 
