@@ -161,7 +161,7 @@ export function ParkingMemo({
               <p>{savedMemo.notes || '상세 메모 없음'}</p>
             </div>
           ) : (
-            <p className="muted">아래(또는 오른쪽)에서 주차 구역을 저장하면 새로고침해도 위치가 유지됩니다.</p>
+            <p className="muted">아래(또는 오른쪽)에서 주차 구역을 저장하면 이 기기 브라우저에만 저장되며 서버로 전송되지 않습니다.</p>
           )}
 
           <div className="fee-footer">

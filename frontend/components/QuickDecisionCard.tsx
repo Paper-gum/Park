@@ -170,7 +170,7 @@ export function QuickDecisionCard({
               </span>
               {live.reading && (
                 <time dateTime={new Date(live.reading.checkedAt).toISOString()}>
-                  {formatClock(live.reading.checkedAt)} 기준
+                  {formatClock(live.reading.checkedAt)} 기준{live.status === 'error' ? ' (마지막 확인)' : ''}
                 </time>
               )}
             </>
@@ -366,7 +366,7 @@ export function QuickDecisionCard({
               공원 소형 {decision.feeSummary.stayHours}시간 {formatNumber(decision.feeSummary.smallRegularFee)}원
             </strong>
             <p className="qg-box-sub">
-              50% 감면(경차·저공해·다자녀 등) 시 {formatNumber(decision.feeSummary.smallDiscountFee)}원 · 일 최대 20,000원
+              첫 10분 무료·10분당 600원 기준 · 50% 감면 시 {formatNumber(decision.feeSummary.smallDiscountFee)}원 (당일 최대 20,000원)
             </p>
             {decision.feeSummary.delayedExitFreeTip && (
               <p className="qg-free-tip">{decision.feeSummary.delayedExitFreeTip}</p>

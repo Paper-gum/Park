@@ -47,11 +47,12 @@ export const parkApi = Object.freeze({
   async fetchLiveParking(signal?: AbortSignal): Promise<LiveParkingReading> {
     let payload: unknown;
     try {
-      payload = await fetchJson<unknown>(API_ENDPOINTS.liveParking, signal, 8_000);
+      // Prefer same-origin Vercel serverless proxy (20s Edge cache) to protect upstream quota
+      payload = await fetchJson<unknown>('/api/live-parking', signal, 8_000);
     } catch (error) {
       if (signal?.aborted) throw error;
-      // Fallback to same-origin Vercel rewrite proxy if hosted origin hits CORS
-      payload = await fetchJson<unknown>('/api/live-parking', signal, 8_000);
+      // Fallback for local vite dev/preview where /api/* serverless routes are absent
+      payload = await fetchJson<unknown>(API_ENDPOINTS.liveParking, signal, 8_000);
     }
     const raw = Array.isArray(payload) ? (payload[0] as { parking_sum?: unknown })?.parking_sum : undefined;
     const isValidRaw =

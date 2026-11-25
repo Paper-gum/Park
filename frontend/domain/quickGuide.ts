@@ -90,7 +90,7 @@ export function buildQuickDecision(input: QuickDecisionInput): QuickDecisionSumm
     input.liveCars !== null ? remainingSpots(input.liveCars, CAPACITY.liveThreeGates) : null;
   const isSeparateLiveZone = input.mode === 'now' && !gate.inLiveSum;
   let spotContextLabel = '지금 남은 자리';
-  let capacityNote = `동2·남2·북2문 ${formatNumber(CAPACITY.liveThreeGates)}면 기준`;
+  let capacityNote = `실시간 동2·남2·북2문 ${formatNumber(CAPACITY.liveThreeGates)}면 기준 (공원 전체 ${formatNumber(CAPACITY.parkTotal)}면 중)`;
   let verdictSub = '';
   let delayedExitFreeTip: string | null = null;
   let targetHourForTransfer = input.currentHour;
@@ -132,7 +132,7 @@ export function buildQuickDecision(input: QuickDecisionInput): QuickDecisionSumm
     }
   } else {
     targetDateForTransfer = input.visitDate;
-    capacityNote = `공원 전체 ${formatNumber(CAPACITY.parkTotal)}면 추정`;
+    capacityNote = `공원 전체 ${formatNumber(CAPACITY.parkTotal)}면 기준 (실시간 API는 3개문 2,200면)`;
     const validWindow = input.startHour < input.endHour;
     const arrivalPlan =
       input.hasEvent && validWindow ? buildArrivalPlan(input.chart, input.visitDate, input.startHour, 0) : { options: [], best: null };

@@ -135,7 +135,7 @@ export function TransferParkingPanel({
               checked={includeSubwayFare}
               onChange={event => setIncludeSubwayFare(event.target.checked)}
             />
-            <span>지하철 왕복 운임 포함 (+{formatNumber(SUBWAY_ROUND_TRIP_FARE)}원)</span>
+            <span>지하철 왕복 운임 예시 포함 (+{formatNumber(SUBWAY_ROUND_TRIP_FARE)}원)</span>
           </label>
         </div>
       </div>
