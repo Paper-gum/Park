@@ -121,6 +121,7 @@ export function QuickDecisionCard({
         corridor,
         stayHours: 4,
         liveCars: live.reading?.cars ?? null,
+        liveStatus: live.status,
         shortTermTrend,
         currentHour: koreaHour(),
         today,

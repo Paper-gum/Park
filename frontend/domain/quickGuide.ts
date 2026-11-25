@@ -30,6 +30,7 @@ export interface QuickDecisionInput {
   readonly stayHours?: number;
   // 'now' mode inputs
   readonly liveCars: number | null;
+  readonly liveStatus?: 'loading' | 'live' | 'error';
   readonly shortTermTrend: ShortTermTrend | null;
   readonly currentHour: number;
   readonly today: string;
@@ -124,6 +125,9 @@ export function buildQuickDecision(input: QuickDecisionInput): QuickDecisionSumm
       if (isWeekdayOfficeBusy) {
         const trendTail = input.shortTermTrend ? ` (${input.shortTermTrend.summary})` : '';
         verdictSub = `오늘 예정된 대형 공연은 없어요. 평일 낮(09~16시)엔 입주기관·주5일 월주차(P1A·P2)·체육시설 차량으로 원래 2,000대 안팎이 차며 16~18시 퇴근길에 크게 빠집니다.${trendTail}`;
+      } else if (input.liveCars === null && input.liveStatus === 'error') {
+        verdictSub =
+          '실시간 주차 서버 연결이 지연되고 있어요. 아래 구역별 진입문·예측 그래프·주변 환승 대안은 바로 확인하실 수 있습니다.';
       } else {
         verdictSub = input.shortTermTrend
           ? input.shortTermTrend.summary
