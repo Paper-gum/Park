@@ -880,6 +880,13 @@ code {
   background: #f3f7fa;
   aspect-ratio: 900 / 650;
   min-height: 340px;
+  font-family: 'NanumSquareRound', 'Wanted Sans Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+.map-stage text,
+.map-stage button,
+.map-stage .map-landmark {
+  font-family: 'NanumSquareRound', 'Wanted Sans Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
 
 .park-drawing {
