@@ -25,7 +25,7 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
         }
       }}
     >
-      <summary>데이터 출처 · 품질 정제 및 예측 모델 검증 결과</summary>
+      <summary>어떻게 예측했나요? · 공공데이터 정제 노트 &amp; 검증 결과</summary>
       <div className="source-links">
         <a href={SOURCES.history} target="_blank" rel="noreferrer">
           2025년 관측 기록{quality ? ` 원본 ${formatNumber(quality.rawRows)}건` : ''} <ArrowUpRight size={13} aria-hidden="true" />
@@ -43,10 +43,10 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
 
       {quality && (
         <p>
-          <strong>데이터 품질 정제:</strong> 원본 {formatNumber(quality.rawRows)}건({quality.rawDays}일) 중
-          미집계 일자({quality.breakdown.incomplete}일), 장기 부분집계 구간({quality.breakdown.outageRegime}일),
-          월말·전환 경계 이상치({quality.breakdown.boundary}일) 총 {formatNumber(quality.excludedRows)}건을 자동 제외하고
-          정상 관측 {formatNumber(quality.cleanRows)}건({quality.cleanDays}일)으로 학습했습니다.
+          <strong>직접 데이터를 열어보며 정제한 기준:</strong> 원본 CSV {formatNumber(quality.rawRows)}건({quality.rawDays}일)을 월별로 그려보니
+          8~9월 수치가 평소 1/4로 줄어든 부분집계 구간({quality.breakdown.outageRegime}일), 하루 몇 시간만 찍힌 미집계 일자({quality.breakdown.incomplete}일),
+          월말·전환 경계 이상치({quality.breakdown.boundary}일)가 섞여 있었습니다. 그대로 학습시키면 가을·겨울을 늘 한산하다고 오판해,
+          통계 규칙으로 비정상 {formatNumber(quality.excludedRows)}건을 걸러내고 정상 관측 {formatNumber(quality.cleanRows)}건({quality.cleanDays}일·설/추석 포함)만 반영했습니다.
         </p>
       )}
 
@@ -122,8 +122,10 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
         </div>
       )}
 
-      <p>검증 조건 · 정제 후 관측값, 당시 관람객 수와 실측 날씨</p>
-      <p>예측 방법 · 유사 사례 최대 32건의 가중 중앙값, 가중 20~80백분위</p>
+      <p>
+        <strong>왜 딥러닝 대신 유사 사례 비교를 썼나요?</strong> 관측 데이터가 1년치(정제 후 247일)라 복잡한 블랙박스 모델이나 유료 외부 서버를 쓰는 것보다, 같은 시간대·공연 규모·날씨였던 실제 과거 32일의 가중 중앙값(변동 폭 20~80백분위)을 계산하는 방식이 오차도 낮고(MAE 136대) 서버 유지비 0원으로 대회 이후에도 계속 운영할 수 있었습니다.
+      </p>
+      <p>검증 기준 · 정제 후 관측값 대상, 당시 관람객 수·실측 기상 조건 후향 검증</p>
     </details>
   );
 }

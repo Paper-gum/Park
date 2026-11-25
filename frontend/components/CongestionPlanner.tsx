@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarPlus, Check, Share2, Ticket } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, Check, Share2, Ticket } from 'lucide-react';
 import { buildCalendarIcs, formatNumber, hourLabel, isKoreaHoliday, koreaDate, koreaHour, parseTimeToMinutes } from '../domain/calendar';
 import { CAPACITY, matchVenue, SOURCES, VENUES } from '../domain/constants';
 import {
@@ -27,6 +27,8 @@ import { ModelValidationPanel } from './planner/ModelValidationPanel';
 export interface PlannerPrefill {
   readonly venueName: string;
   readonly hasEvent: boolean;
+  readonly eventId?: string;
+  readonly date?: string;
   readonly token: number;
 }
 
@@ -48,6 +50,7 @@ interface CongestionPlannerProps {
   readonly initialUrlPlan?: UrlPlanParams | null;
   readonly onOpenMapZone: (zoneId: string) => void;
   readonly onOpenMemoWithPlan: (plan: Omit<MemoPrefill, 'token'>) => void;
+  readonly onBackHome?: () => void;
 }
 
 export default function CongestionPlanner({
@@ -58,6 +61,7 @@ export default function CongestionPlanner({
   initialUrlPlan = null,
   onOpenMapZone,
   onOpenMemoWithPlan,
+  onBackHome,
 }: CongestionPlannerProps) {
   const { history, historyError, schedule, scheduleError, transferParking, upcomingEvents, model } = datasets;
   const today = koreaDate();
@@ -114,7 +118,7 @@ export default function CongestionPlanner({
     }
   }, [prefill, initialUrlPlan, eventId, today, upcomingEvents]);
 
-  // Apply external navigation prefill from Map -> Planner
+  // Apply external navigation prefill from Map / QuickGuide -> Planner
   useEffect(() => {
     if (!prefill) return;
     setAudience('');
@@ -122,18 +126,29 @@ export default function CongestionPlanner({
       setEventId('');
       setManualVenue(prefill.venueName);
       setManualEvent(false);
+      if (prefill.date) setDate(prefill.date);
       setShowAdvanced(false);
       return;
+    }
+    if (prefill.eventId) {
+      const exact = upcomingEvents.find(event => event.id === prefill.eventId);
+      if (exact) {
+        setEventId(exact.id);
+        setDate(prefill.date ?? (exact.startDate >= today ? exact.startDate : today));
+        setShowAdvanced(false);
+        return;
+      }
     }
     const match = upcomingEvents.find(event => event.venue.includes(prefill.venueName));
     if (match) {
       setEventId(match.id);
-      setDate(match.startDate >= today ? match.startDate : today);
+      setDate(prefill.date ?? (match.startDate >= today ? match.startDate : today));
       setShowAdvanced(false);
     } else {
       setEventId('');
       setManualVenue(prefill.venueName);
       setManualEvent(true);
+      if (prefill.date) setDate(prefill.date);
       setShowAdvanced(true);
     }
   }, [prefill, today, upcomingEvents]);
@@ -318,7 +333,7 @@ export default function CongestionPlanner({
         setTimeout(() => setCopiedLink(false), 2500);
       })
       .catch(() => {
-        window.history.replaceState(null, '', `?${params.toString()}`);
+        window.history.replaceState({ ...window.history.state, page: 'planner' }, '', `?${params.toString()}`);
         setCopiedLink(true);
         setTimeout(() => setCopiedLink(false), 2500);
       });
@@ -364,6 +379,11 @@ export default function CongestionPlanner({
     <div className="planner-page">
       <div className="page-heading">
         <div>
+          {onBackHome && (
+            <button type="button" className="back-home-btn" onClick={onBackHome}>
+              <ArrowLeft size={14} aria-hidden="true" /> 길잡이 · 지도로 돌아가기
+            </button>
+          )}
           <h1>방문 혼잡도 예측</h1>
           <p className="page-sub">공연과 날씨만 고르면 예상 남은 자리와 추천 도착·출차 시간을 바로 보여드려요.</p>
         </div>
@@ -530,8 +550,8 @@ export default function CongestionPlanner({
               {(() => {
                 const vehicleLabel = `${FEE_POLICIES[activeVehicle].label}${activeDiscount ? ' · 50% 감면' : ''}`;
                 return departureFeeImpact.alreadyCapped
-                  ? `${vehicleLabel} ${departureFeeImpact.entryTime} 입차 기준: ${departureFeeImpact.immediateTime} 이미 일 상한(${formatNumber(departureFeeImpact.immediateFee)}원) 도달 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 0원`
-                  : `${vehicleLabel} ${departureFeeImpact.entryTime} 입차 → ${departureFeeImpact.delayedTime} 출차 시 추가 요금 +${formatNumber(departureFeeImpact.extraFee)}원 (예상 총 ${formatNumber(departureFeeImpact.delayedFee)}원)`;
+                  ? `${vehicleLabel} ${departureFeeImpact.entryTime} 입차 시 종료 직후(${departureFeeImpact.immediateTime})에 이미 일 최대요금(${formatNumber(departureFeeImpact.immediateFee)}원)을 채워요 → 근처에서 쉬다 ${departureFeeImpact.delayedTime}에 나가도 추가 주차비 0원!`
+                  : `${vehicleLabel} ${departureFeeImpact.entryTime} 입차 → ${departureFeeImpact.delayedTime} 출차 시 주차비 +${formatNumber(departureFeeImpact.extraFee)}원 추가 (예상 총 ${formatNumber(departureFeeImpact.delayedFee)}원)`;
               })()}
             </p>
           )}

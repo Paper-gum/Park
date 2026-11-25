@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bookmark, Car, Clock, ExternalLink, Receipt, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, Car, Clock, ExternalLink, Receipt, Trash2 } from 'lucide-react';
 import { formatDuration, formatNumber } from '../domain/calendar';
 import { GATES, SOURCES } from '../domain/constants';
 import { FEE_POLICIES } from '../domain/parkingFee';
@@ -22,7 +22,13 @@ const ENTRY_OFFSETS: readonly [number, string][] = [
   [120, '2시간 전'],
 ];
 
-export function ParkingMemo({ prefill = null }: { readonly prefill?: MemoPrefill | null }) {
+export function ParkingMemo({
+  prefill = null,
+  onBackHome,
+}: {
+  readonly prefill?: MemoPrefill | null;
+  readonly onBackHome?: () => void;
+}) {
   const {
     savedMemo,
     lotName,
@@ -59,6 +65,11 @@ export function ParkingMemo({ prefill = null }: { readonly prefill?: MemoPrefill
     <section className="memo-page">
       <div className="page-heading">
         <div>
+          {onBackHome && (
+            <button type="button" className="back-home-btn" onClick={onBackHome}>
+              <ArrowLeft size={14} aria-hidden="true" /> 길잡이 · 지도로 돌아가기
+            </button>
+          )}
           <h1>내 주차 메모 &amp; 요금 계산</h1>
           <p className="page-sub">차량 종류·할인·출차 예정 시간을 눌러 예상 요금을 바로 계산하고, 내 주차 위치도 저장해 두세요.</p>
         </div>

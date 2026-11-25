@@ -91,19 +91,19 @@ export function TransferParkingPanel({
       <div className="transfer-head">
         <div className="transfer-title-group">
           <div className="transfer-badges">
-            <span className="fusion-pill">타 기관 공공데이터 융합 · Park &amp; Ride</span>
+            <span className="fusion-pill">주변 공영주차장 + 지하철 환승 (서울시설공단 데이터)</span>
             {urgent && <span className="urgent-pill">혼잡도 {peakRatio}%↑ 대안 권장</span>}
           </div>
           <h2>
             <TrainFront size={19} aria-hidden="true" />
             {urgent
-              ? '올림픽공원 혼잡 예상 · 지하철 1~3정거장 공영주차장 환승 추천'
+              ? '공원 주차장이 꽉 찰 시간대예요 · 지하철 1~3정거장 환승 주차 추천'
               : hasEvent
-                ? '공연일 혼잡 대비 · 인근 공영주차장 + 지하철 환승 비교'
-                : '올림픽공원 인근 서울시설공단 공영주차장 환승 비교'}
+                ? '공연 날 주차장 돌기 싫다면 · 주변 공영주차장 환승 비교'
+                : '올림픽공원 주변 서울시설공단 공영주차장 환승 비교'}
           </h2>
           <p className="transfer-sub">
-            {dayTypeLabel} {hourLabel(hour)} 입차 기준 · 서울시설공단 시간대별 실측 입·출차 흐름과 50% 대중교통 환승 할인을 함께 비교합니다.
+            {dayTypeLabel} {hourLabel(hour)} 입차 기준 · 서울시설공단 시간대별 실측 입·출차 흐름과 50% 대중교통 환승 할인을 함께 비교했어요.
           </p>
         </div>
 

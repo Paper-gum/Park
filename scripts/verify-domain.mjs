@@ -31,6 +31,7 @@ import {
   summarizeShortTermTrend,
 } from '../frontend/domain/congestion.ts';
 import { calculateParkingFee } from '../frontend/domain/parkingFee.ts';
+import { buildQuickDecision } from '../frontend/domain/quickGuide.ts';
 import { calculateTransferLotFee, recommendTransferLots, SUBWAY_ROUND_TRIP_FARE } from '../frontend/domain/transferParking.ts';
 import { ParkingCongestionModel } from '../frontend/services/parkingModel.ts';
 import { ParkingMemoStore } from '../frontend/services/storage.ts';
@@ -422,6 +423,107 @@ test('PWA: manifest.webmanifest, service worker, and all app icons exist and are
   assert.ok(fs.existsSync(new URL('sw.js', publicDir)), 'Missing service worker sw.js');
   assert.ok(fs.existsSync(new URL('icons/apple-touch-icon.png', publicDir)), 'Missing apple-touch-icon.png');
   assert.ok(fs.existsSync(new URL('icons/favicon.svg', publicDir)), 'Missing favicon.svg');
+});
+
+// 10. Unified 3-Second Quick Decision Guide tests
+test('QuickGuide: unifies remaining spots, gate detour, corridor transfer lot, and fee into one decision', () => {
+  const transferJson = JSON.parse(
+    fs.readFileSync(new URL('../frontend/public/data/transfer-parking.json', import.meta.url), 'utf8'),
+  );
+
+  const crowdedSouth = buildQuickDecision({
+    mode: 'now',
+    zoneId: 'P5',
+    corridor: 'south',
+    stayHours: 4,
+    liveCars: 2094,
+    shortTermTrend: null,
+    currentHour: 15,
+    today: '2026-11-28',
+    visitDate: '2026-11-28',
+    hasEvent: true,
+    startHour: 19,
+    endHour: 22,
+    chart: [],
+    transferDataset: transferJson,
+  });
+  assert.equal(crowdedSouth.availableSpots, 106);
+  assert.equal(crowdedSouth.isCrowded, true);
+  assert.equal(crowdedSouth.parkRoute.highlightBackup, true);
+  assert.equal(crowdedSouth.topTransfer.lot.id, 'bokjeong');
+  assert.equal(crowdedSouth.feeSummary.smallRegularFee, 13800);
+
+  const greenZone = buildQuickDecision({
+    mode: 'now',
+    zoneId: 'GREEN',
+    corridor: 'east',
+    stayHours: 4,
+    liveCars: 2094,
+    shortTermTrend: null,
+    currentHour: 15,
+    today: '2026-11-28',
+    visitDate: '2026-11-28',
+    hasEvent: false,
+    startHour: 14,
+    endHour: 18,
+    chart: [],
+    transferDataset: transferJson,
+  });
+  assert.equal(greenZone.isSeparateLiveZone, true);
+  assert.equal(greenZone.availableSpots, null);
+  assert.equal(greenZone.threeGateLiveSpots, 106);
+  assert.equal(greenZone.isCrowded, false);
+  assert.equal(greenZone.parkRoute.highlightBackup, false);
+  assert.equal(greenZone.parkRoute.navQuery, '올림픽공원 남4문 주차장');
+  assert.equal(greenZone.topTransfer.lot.id, 'cheonho');
+
+  const weekdayOffice = buildQuickDecision({
+    mode: 'now',
+    zoneId: 'P5',
+    corridor: 'all',
+    stayHours: 4,
+    liveCars: 2089,
+    shortTermTrend: null,
+    currentHour: 15,
+    today: '2026-11-25',
+    hasTodayEvent: false,
+    visitDate: '2026-11-25',
+    hasEvent: false,
+    startHour: 14,
+    endHour: 18,
+    chart: [],
+    transferDataset: transferJson,
+  });
+  assert.ok(weekdayOffice.verdictSub.includes('월주차'));
+
+  const concertChart = model.predictDay({
+    date: '2026-11-27',
+    hasEvent: true,
+    startMinute: 19 * 60,
+    endMinute: 21 * 60 + 30,
+    audience: 15000,
+    weatherMode: 'dry',
+    weatherByKey: null,
+  });
+  const upcomingConcert = buildQuickDecision({
+    mode: 'upcoming',
+    zoneId: 'P5',
+    corridor: 'all',
+    stayHours: 4,
+    liveCars: null,
+    shortTermTrend: null,
+    currentHour: 15,
+    today: '2026-11-25',
+    visitDate: '2026-11-27',
+    hasEvent: true,
+    startHour: 19,
+    endHour: 22,
+    chart: concertChart,
+    transferDataset: transferJson,
+  });
+  assert.ok(upcomingConcert.availableSpots !== null);
+  assert.ok(upcomingConcert.statusBadge !== null);
+  assert.ok(upcomingConcert.topTransfer !== null);
 });
 
 console.log(`\nAll ${passed} tests passed.`);

@@ -1,18 +1,13 @@
 import React from 'react';
-import { ArrowRight, ArrowUpRight, Compass, Info, MapPin, Navigation, TrainFront } from 'lucide-react';
-import { formatClock, formatNumber } from '../domain/calendar';
+import { ArrowRight, ArrowUpRight, Info, MapPin, Navigation } from 'lucide-react';
 import {
-  CAPACITY,
   findParkingZone,
   GATES,
   kakaoMapSearchUrl,
-  MAP_QUICK_DESTINATIONS,
   naverMapSearchUrl,
   PARKING_ZONES,
   SOURCES,
 } from '../domain/constants';
-import { classifyCongestion, remainingSpots, type ShortTermTrend } from '../domain/congestion';
-import type { LiveParkingState } from '../hooks/useLiveParking';
 
 const LANDMARKS = Object.freeze([
   { name: '몽촌토성', x: 31, y: 41, type: 'terrain' },
@@ -27,105 +22,21 @@ const LANDMARKS = Object.freeze([
 ]);
 
 interface ParkingMapProps {
-  readonly live: LiveParkingState;
-  readonly shortTermTrend: ShortTermTrend | null;
   readonly selectedZoneId: string;
   readonly onSelectZone: (zoneId: string) => void;
   readonly onOpenPlanner: (venueName: string, hasEvent: boolean) => void;
 }
 
-export function ParkingMap({ live, shortTermTrend, selectedZoneId, onSelectZone, onOpenPlanner }: ParkingMapProps) {
+export function ParkingMap({ selectedZoneId, onSelectZone, onOpenPlanner }: ParkingMapProps) {
   const activeZone = findParkingZone(selectedZoneId);
   const activeGate = GATES[activeZone.gateIndex];
-  const available = live.reading ? remainingSpots(live.reading.cars, CAPACITY.liveThreeGates) : null;
-  const badge = live.reading ? classifyCongestion(live.reading.cars, CAPACITY.liveThreeGates) : null;
 
   return (
     <div className="map-page">
-      <section className="hero-live-card" aria-label="실시간 주차 현황 요약">
-        <div className="hero-live-spot">
-          <span className="hero-spot-label">지금 남은 자리 (동2·남2·북2문)</span>
-          <div className="hero-spot-value">
-            <strong>{available === null ? '—' : formatNumber(available)}</strong>
-            {available !== null && <em>자리</em>}
-            {badge && <span className={`congestion-badge ${badge.tone}`}>{badge.label}</span>}
-          </div>
-          <div className="hero-live-top">
-            <span className={`status ${live.status}`}>
-              <i />
-              {live.status === 'live' ? '실시간 연동' : live.status === 'loading' ? '현황 확인 중' : '연결 지연'}
-            </span>
-            {live.reading && (
-              <time dateTime={new Date(live.reading.checkedAt).toISOString()}>
-                {formatClock(live.reading.checkedAt)} 기준{live.status === 'error' ? ' (마지막 확인)' : ''}
-              </time>
-            )}
-          </div>
-        </div>
-
-        <div className="hero-live-right">
-          <p className="hero-live-headline-text">{badge ? badge.headline : '실시간 주차 현황을 불러오고 있어요'}</p>
-          {badge && (
-            <div className="occupancy-bar large" aria-hidden="true">
-              <i className={badge.tone} style={{ width: `${badge.ratio}%` }} />
-            </div>
-          )}
-          <div className="hero-mini-meta">
-            <span>현재 주차 {live.reading ? `${formatNumber(live.reading.cars)}대` : '—'}</span>
-            <span>·</span>
-            <a href={SOURCES.parkingCapacity} target="_blank" rel="noreferrer">
-              총 {formatNumber(CAPACITY.liveThreeGates)}면 기준 ({badge ? `${badge.ratio}% 이용 중` : '확인 중'}) <ArrowUpRight size={12} aria-hidden="true" />
-            </a>
-          </div>
-          {shortTermTrend && (
-            <div className={`hero-trend-note ${shortTermTrend.direction}`}>
-              <span>{shortTermTrend.summary}</span>
-              <button
-                type="button"
-                className="hero-trend-link"
-                onClick={() => onOpenPlanner(activeZone.plannerVenue, !activeZone.isGeneralVisit)}
-              >
-                예측 보기 <ArrowRight size={12} aria-hidden="true" />
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {badge && (badge.tone === 'busy' || badge.tone === 'full') && (
-        <div className="transfer-alert-bar" role="region" aria-label="혼잡 시 공영주차장 환승 안내">
-          <span className="transfer-alert-text">
-            <TrainFront size={15} aria-hidden="true" />
-            <span>
-              공원 혼잡 시 대안: <strong>천호역(1,431면)·복정역·수서역</strong> 등 인근 환승 공영주차장
-            </span>
-          </span>
-          <button
-            type="button"
-            className="transfer-alert-btn"
-            onClick={() => onOpenPlanner(activeZone.plannerVenue, !activeZone.isGeneralVisit)}
-          >
-            혼잡 예측 · 환승 비교 보기 <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      <section className="quick-dest-bar" aria-label="목적지 빠른 선택">
-        <span className="quick-dest-label"><Compass size={15} aria-hidden="true" /> 어디로 가시나요?</span>
-        <div className="quick-dest-chips">
-          {MAP_QUICK_DESTINATIONS.map(dest => (
-            <button
-              key={dest.label}
-              type="button"
-              className="dest-chip"
-              aria-pressed={activeZone.id === dest.zoneId}
-              onClick={() => onSelectZone(dest.zoneId)}
-            >
-              {dest.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      <div className="map-sub-heading">
+        <h2>올림픽공원 11개 세부 주차구역 지도</h2>
+        <span className="muted">위 길잡이에서 고른 목적지가 자동 표시되며, 지도에서 다른 구역을 눌러도 위 결론이 바로 바뀝니다.</span>
+      </div>
 
       <div className="map-layout">
         <section className="map-card" aria-label="올림픽공원 세부 주차 구역 지도">

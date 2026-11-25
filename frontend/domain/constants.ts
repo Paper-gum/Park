@@ -162,9 +162,9 @@ export const PARKING_ZONES: readonly ParkingZone[] = Object.freeze([
     backup: '만차 시 남4문 그린존 또는 남2문 P1A 이용', plannerVenue: '우리금융아트홀', isGeneralVisit: true, x: 344, y: 552,
   },
   {
-    id: 'GREEN', code: '그린존', title: '남4문 그린존 주차장', gateIndex: 4, type: '지상 주차장 · 전기차 충전',
+    id: 'GREEN', code: '그린존', title: '남4문 그린존 주차장 (지도앱 P8 표기)', gateIndex: 4, type: '지상 주차장 · 전기차 충전',
     nearby: '평화의 광장 · 세계평화의문 · 몽촌해자', walkNote: '평화의 광장 도보 약 2분',
-    tip: '평화의 광장·전기차 충전 이용 시 편리합니다. 실시간 3개 출입문 합계에는 포함되지 않습니다.',
+    tip: '평화의 광장·전기차 충전 이용 시 편합니다. 일부 지도 앱에 P8로 표시되지만 공원 공식 요금(소형 10분당 600원·일 최대 20,000원)이 동일하게 적용됩니다.',
     backup: '만차 시 남3문 소마미술관 주차장 이용', plannerVenue: 'K-아트홀', isGeneralVisit: true, x: 204, y: 500,
   },
 ]);

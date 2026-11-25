@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>올팍 주차플랜 서비스 소개서</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css" />
   <style>
     @page {
       size: 1280px 720px;
@@ -20,7 +22,7 @@
       margin: 0;
       padding: 0;
       background: #e5e7eb;
-      font-family: 'Pretendard Variable', 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      font-family: 'Wanted Sans Variable', 'Wanted Sans', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
       color: #1f2937;
       line-height: 1.5;
     }
@@ -512,11 +514,11 @@
     </div>
     <div class="cover-right">
       <div>
-        <div class="cover-kicker">서비스 소개서</div>
+        <div class="cover-kicker">공공데이터 활용 경진대회 출품 소개서</div>
         <h1 class="cover-title">올팍 주차플랜</h1>
         <p class="cover-desc">
-          올림픽공원 공연·날씨·입출차 공공데이터를 연계한<br />
-          주차 혼잡도 예측 및 시·공간 분산 안내 웹·PWA 서비스
+          공연 날 주차장 돌지 않도록, 공공데이터 7,803건을 직접 정제해 만든<br />
+          올림픽공원 방문 혼잡도 예측 · 환승 비교 · 주차요금 계산 웹앱
         </p>
       </div>
       <div class="cover-meta">
@@ -531,11 +533,11 @@
   <section class="slide">
     <div>
       <div class="top-bar">
-        <span class="section-tag">01 · 추진 배경</span>
-        <span class="section-note">공모 주제 적합성</span>
+        <span class="section-tag">01 · 왜 만들었나요?</span>
+        <span class="section-note">문제 출발점과 데이터 확인</span>
       </div>
-      <h2 class="title">공연일 만차 빈도 12배, 실시간 현황만으로는 사전 분산이 어렵습니다</h2>
-      <p class="lead">2025년 기관 정상 관측 247일(5,926건) 분석 결과, 대형 공연이 열리는 날의 주차 수요 집중이 뚜렷하게 나타났습니다.</p>
+      <h2 class="title">공연 날 만차 빈도는 평소의 12배인데, ‘지금 몇 대’만 보고 출발해야 했습니다</h2>
+      <p class="lead">콘서트 보러 갈 때마다 입구에서 회차하던 경험에서 출발해, 2025년 기관 데이터 정상 관측 247일(5,926건)을 직접 확인해 보았습니다.</p>
     </div>
 
     <div class="main">
@@ -554,7 +556,7 @@
             </div>
           </div>
           <div class="note-box">
-            <strong>기존 안내의 빈틈:</strong> 공식 실시간 API는 동2·남2·북2문 전체 합계만 제공하여, 방문 예정일의 예상 혼잡도나 적정 도착·출차 시간, 외부 환승 대안을 사전에 가늠할 수 없습니다.
+            <strong>직접 겪은 불편함:</strong> 공식 실시간 API는 동2·남2·북2문 합계 숫자만 보여줘서, 내가 갈 주말 저녁에 자리가 남을지, 몇 시에 가야 덜 막힐지 미리 알 방법이 없었습니다.
           </div>
         </div>
 
@@ -618,8 +620,8 @@
           <tr>
             <td><strong>올림픽공원 차량입출차·공연·날씨 연계 데이터</strong></td>
             <td>한국체육산업개발<br /><span style="color:#6b7280;font-size:11.5px;">공공데이터포털 15164822</span></td>
-            <td>2025년 원본 7,803건(358일)<br />정제 후 5,926건(247일)</td>
-            <td>시간별 혼잡도 예측 모델 학습 및 5-Fold·시계열 검증</td>
+            <td>2025년 원본 7,803건(358일)<br />정상 기록 5,926건(247일)</td>
+            <td>비슷했던 과거 날짜를 찾아 시간대별 남은 자리 예측 및 정확도 확인</td>
           </tr>
           <tr>
             <td><strong>올림픽공원 실시간 주차현황</strong></td>
@@ -651,20 +653,20 @@
 
       <div class="pipeline-bar">
         <div class="pipeline-step">
-          <strong>1. 수집 및 연동</strong>
-          <span>과거 이력 · 20초 실시간 · 3개월 공연</span>
+          <strong>1. 데이터 모으기</strong>
+          <span>2025년 기록 · 20초 실시간 · 3개월 공연</span>
         </div>
         <div class="pipeline-step">
-          <strong>2. 품질 정제</strong>
-          <span>이상 집계 111일 자동 제외 (5,926건)</span>
+          <strong>2. 이상한 기록 빼기</strong>
+          <span>누락·축소 기록된 111일 제외 (247일 사용)</span>
         </div>
         <div class="pipeline-step">
-          <strong>3. 혼잡도 예측</strong>
-          <span>유사 사례 32건 가중 중앙값 산출</span>
+          <strong>3. 비슷한 날 찾기</strong>
+          <span>요일·공연·날씨가 같았던 과거 32일 비교</span>
         </div>
         <div class="pipeline-step">
-          <strong>4. 분산 및 환승 안내</strong>
-          <span>입출차 시간 · 11구역 · 인근 공영주차장</span>
+          <strong>4. 한눈에 안내</strong>
+          <span>3초 길잡이 · 우회 출입문 · 지하철 환승</span>
         </div>
       </div>
     </div>
@@ -679,11 +681,11 @@
   <section class="slide">
     <div>
       <div class="top-bar">
-        <span class="section-tag">03 · 데이터 품질 진단</span>
-        <span class="section-note">원본 정제 및 B2G 인사이트</span>
+        <span class="section-tag">03 · 데이터를 열어보며 겪은 시행착오</span>
+        <span class="section-note">원본 CSV 이상치 발견 및 정제</span>
       </div>
-      <h2 class="title">2025년 원본 358일 중 이상 집계 111일을 규명해 예측 오차를 34.0% 줄였습니다</h2>
-      <p class="lead">특정 날짜를 수동으로 빼지 않고 통계 규칙만으로 미집계·부분집계 구간을 걸러내며, 설·추석 등 실제 저수요 공휴일은 그대로 유지합니다.</p>
+      <h2 class="title">원본 CSV를 그대로 넣으니 가을·겨울 예측이 무너져, 비정상 111일을 직접 걸러냈습니다</h2>
+      <p class="lead">처음 7,803건을 그대로 학습시켰더니 8~9월·11~12월 저집계 구간 때문에 오차가 커졌습니다. 날짜 수동 삭제 대신 통계 규칙으로 정제하고 설·추석 연휴는 살렸습니다.</p>
     </div>
 
     <div class="main">
@@ -759,16 +761,16 @@
 
       <div class="strip-3">
         <div>
-          <strong>미집계·부분집계 자동 제외 규칙</strong>
-          <p>하루 22시간 미만 기록(44일), 11일 이동중앙값 900대 미만 연속 구간(61일), 월말·전환 경계 이상치(6일)를 자동 판별합니다.</p>
+          <strong>어떤 날을 걸러냈나요?</strong>
+          <p>8~9월처럼 수치가 평소 1/4로 줄어든 구간(61일), 하루 몇 시간만 찍히다 끊긴 날(44일), 월말 경계 이상일(6일)을 제외했습니다.</p>
         </div>
         <div>
-          <strong>정제 전후 예측 정확도 변화</strong>
-          <p>동일한 정상 관측 5,926건 기준으로 원본 전체 학습 시 MAE 206대에서 정제 후 MAE 136대로 34.0% 개선되었습니다.</p>
+          <strong>걸러낸 뒤 얼마나 정확해졌나요?</strong>
+          <p>원본을 그대로 썼을 때는 실제와 평균 206대 차이 났지만, 이상한 기록을 빼고 나니 평균 136대 차이로 오차가 34% 줄었습니다.</p>
         </div>
         <div>
-          <strong>앱 내 품질 진단 공개</strong>
-          <p>하단 데이터 검증 패널에서 월별 품질 분포를 직접 확인할 수 있어, 기관 데이터 관리 점검 자료로도 바로 활용됩니다.</p>
+          <strong>정제 과정 앱 내 투명 공개</strong>
+          <p>하단 ‘어떻게 예측했나요?’ 패널에 월별 품질 분포와 제외 사유를 그대로 공개해 예측 근거를 누구나 확인할 수 있게 했습니다.</p>
         </div>
       </div>
     </div>
@@ -786,24 +788,24 @@
         <span class="section-tag">04 · 실제 서비스 화면</span>
         <span class="section-note">실배포 및 PWA 앱 화면</span>
       </div>
-      <h2 class="title">주차 지도, 혼잡도 예측, 요금 계산기가 하나의 이용 흐름으로 연결됩니다</h2>
-      <p class="lead">실시간 API가 제공하지 않는 구역별 잔여 면수와 출차 대기시간은 임의로 추정하지 않고 제공 범위를 화면에 그대로 표기했습니다.</p>
+      <h2 class="title">‘3초 맞춤 길잡이’에서 조건별 결론을 바로 보고, 지도·예측·요금까지 이어집니다</h2>
+      <p class="lead">숫자·목적지·환승 정보를 따로 찾아 헤매지 않도록 첫 화면 상단 한 카드에 통합하고, API 미제공 범위도 투명하게 표기했습니다.</p>
     </div>
 
     <div class="main">
       <div class="shots-layout">
         <figure class="shot-frame" style="margin:0;">
-          <img src="./assets/screen-planner.png" alt="방문 혼잡도 예측 실제 화면" />
+          <img src="./assets/screen-map.png" alt="3초 맞춤 길잡이 및 올림픽공원 주차 지도 실제 화면" />
           <figcaption class="shot-cap">
-            <strong>혼잡도 예측</strong> 주요 공연 요약 선택 및 전체 더보기, 14·17·19시 회차, 다중 공연 합산과 당일 실시간 대조
+            <strong>3초 맞춤 길잡이 &amp; 지도</strong> 출발 시점·방면·목적지만 누르면 남은 자리·진입/우회문·환승 주차장·요금을 한 카드에 요약
           </figcaption>
         </figure>
 
         <div class="shots-right">
           <figure class="shot-frame" style="margin:0;">
-            <img src="./assets/screen-map.png" alt="올림픽공원 주차 지도 실제 화면" />
+            <img src="./assets/screen-planner.png" alt="방문 혼잡도 예측 실제 화면" />
             <figcaption class="shot-cap">
-              <strong>주차 지도</strong> 실시간 남은 자리와 2시간 뒤 예측 추세, 11개 세부 구역 및 길찾기
+              <strong>혼잡도 예측</strong> 주요 공연 칩·14/17/19시 회차·다중 공연 합산 및 시간대별 그래프·출차 비교
             </figcaption>
           </figure>
           <figure class="shot-frame" style="margin:0;">
@@ -826,10 +828,10 @@
   <section class="slide">
     <div>
       <div class="top-bar">
-        <span class="section-tag">05 · 타 기관 데이터 융합</span>
-        <span class="section-note">Park &amp; Ride 환승 분산</span>
+        <span class="section-tag">05 · 공원 밖 대안 찾기</span>
+        <span class="section-note">서울시설공단 공영주차장 교차 분석</span>
       </div>
-      <h2 class="title">올림픽공원 만차 시간대, 인근 공영주차장은 출차가 많아 진입이 수월합니다</h2>
+      <h2 class="title">올림픽공원이 만차였던 날, 지하철 2~3정거장 밖 공영주차장은 오히려 자리가 났습니다</h2>
       <p class="lead">서울시설공단 395일 시간별 통계(2025.06~2026.06)를 올림픽공원 만차 공연일 11일(15~18시)과 날짜·시간 단위로 교차 분석했습니다.</p>
     </div>
 
@@ -900,59 +902,59 @@
   <section class="slide">
     <div>
       <div class="top-bar">
-        <span class="section-tag">06 · 예측 방법과 정확도 검증</span>
-        <span class="section-note">우수성 및 검증 투명성</span>
+        <span class="section-tag">06 · 어떻게 예측하고 얼마나 잘 맞나요?</span>
+        <span class="section-note">쉬운 예측 원리와 정확도 확인</span>
       </div>
-      <h2 class="title">동일 시각 유사 사례 32건 가중 중앙값으로 예측해 기준선 오차를 25.7% 줄였습니다</h2>
-      <p class="lead">외부 AI 서버 없이 브라우저 내부에서 즉시 계산되며, 5-Fold 일자 블록 교차검증과 시계열 80:20 검증 수치를 앱에 그대로 공개합니다.</p>
+      <h2 class="title">내가 갈 날과 가장 비슷했던 2025년 실제 날짜 32일을 찾아 평균을 냅니다</h2>
+      <p class="lead">비싼 인공지능 서버 없이도 누구나 원리를 이해할 수 있고, 실제 주차대수와 평균 오차는 약 136대(전체 2,800면 중 4.9%) 수준입니다.</p>
     </div>
 
     <div class="main">
       <div class="cols-2">
         <div style="display:flex;flex-direction:column;justify-content:space-between;">
           <div>
-            <h3 class="subhead">유사도 산출에 반영하는 7가지 조건</h3>
+            <h3 class="subhead">비슷한 과거 날짜를 찾을 때 비교하는 6가지</h3>
             <ul class="plain-list">
-              <li><strong>요일 및 주말 여부:</strong> 평일·주말 구분과 동일 요일 일치도</li>
-              <li><strong>법정공휴일 여부:</strong> 우주항공청 월력요항 기준 공휴일·대체공휴일 반영</li>
-              <li><strong>공연 진행 구간:</strong> 공연 전 2시간, 공연 중, 종료 후 2시간, 비공연</li>
-              <li><strong>관람객 규모:</strong> 로그 스케일 거리로 대형 콘서트와 소극장 공연 구분</li>
-              <li><strong>계절성:</strong> 연중 일수의 순환 거리 반영</li>
-              <li><strong>기온 및 강수 유무:</strong> Open-Meteo 시간별 예보와 맑음/비 조건 비교</li>
+              <li><strong>요일·주말 여부:</strong> 평일인지 주말인지, 같은 요일인지 비교</li>
+              <li><strong>공휴일·연휴 여부:</strong> 명절·공휴일·대체공휴일 주차 패턴 반영</li>
+              <li><strong>공연 시간대:</strong> 공연 시작 전 2시간 / 진행 중 / 종료 후 2시간 구분</li>
+              <li><strong>예상 관람객 규모:</strong> 대형 콘서트(체조경기장 등)와 소공연장 구분</li>
+              <li><strong>계절과 기온:</strong> 봄·가을 나들이철과 한여름·한겨울 차이 반영</li>
+              <li><strong>비 소식 유무:</strong> 방문일 시간별 기상 예보(맑음 / 비 비교 가능)</li>
             </ul>
           </div>
           <div class="note-box">
-            <strong>산출 방식:</strong> 선택 조건과 거리가 가까운 최대 32건의 가중 중앙값을 대표 예측치로, 가중 20~80백분위를 변동 폭으로 제시합니다.
+            <strong>계산 방식:</strong> 조건이 가장 비슷한 과거 32일을 뽑아 중심값(가중 중앙값)을 예상 대수로 보여주고, 평소 흔들리는 범위도 함께 표시합니다.
           </div>
         </div>
 
         <div style="display:flex;flex-direction:column;justify-content:space-between;">
-          <svg viewBox="0 0 540 140" width="100%" height="140" aria-label="5-Fold 교차검증 MAE 비교">
-            <text x="0" y="18" font-size="12.5" font-weight="750" fill="#162b4d">5-Fold 교차검증 평균 절대 오차 (MAE · 전체 5,926건)</text>
+          <svg viewBox="0 0 540 140" width="100%" height="140" aria-label="예측 평균 오차 비교">
+            <text x="0" y="18" font-size="12.5" font-weight="750" fill="#162b4d">실제 주차대수와의 평균 차이 비교 (정상 기록 5,926건 전체)</text>
 
-            <text x="0" y="52" font-size="12" fill="#374151">원본 전체 학습</text>
+            <text x="0" y="52" font-size="12" fill="#374151">정제 전 원본 사용</text>
             <rect x="125" y="38" width="280" height="18" fill="#9ca3af" />
-            <text x="415" y="52" font-size="12.5" font-weight="700" fill="#4b5563">206대</text>
+            <text x="415" y="52" font-size="12.5" font-weight="700" fill="#4b5563">평균 206대 차이</text>
 
-            <text x="0" y="84" font-size="12" fill="#374151">시간·주말 기준선</text>
+            <text x="0" y="84" font-size="12" fill="#374151">단순 요일·시간 평균</text>
             <rect x="125" y="70" width="249" height="18" fill="#6b7280" />
-            <text x="384" y="84" font-size="12.5" font-weight="700" fill="#374151">183대</text>
+            <text x="384" y="84" font-size="12.5" font-weight="700" fill="#374151">평균 183대 차이</text>
 
-            <text x="0" y="116" font-size="12" font-weight="800" fill="#2457a6">정제 모델 (본 서비스)</text>
+            <text x="0" y="116" font-size="12" font-weight="800" fill="#2457a6">우리 서비스 예측</text>
             <rect x="125" y="102" width="185" height="18" fill="#2457a6" />
-            <text x="320" y="116" font-size="12.5" font-weight="800" fill="#2457a6">136대 (기준 대비 25.7% 개선)</text>
+            <text x="320" y="116" font-size="12.5" font-weight="800" fill="#2457a6">평균 136대 차이 (25.7% 더 정확)</text>
           </svg>
 
           <table>
             <thead>
-              <tr><th>검증 구분</th><th>평가 건수</th><th class="num">본 모델</th><th class="num">기준선</th><th class="num">개선 결과</th></tr>
+              <tr><th>확인 구간</th><th>비교 건수</th><th class="num">우리 예측 오차</th><th class="num">단순 평균 오차</th><th class="num">결과 요약</th></tr>
             </thead>
             <tbody>
-              <tr><td>5-Fold CV (전체)</td><td>5,926건</td><td class="num accent-num">136대</td><td class="num">183대</td><td class="num">25.7% (R² 0.898)</td></tr>
-              <tr><td>5-Fold CV (공연 시간)</td><td>929건</td><td class="num accent-num">326대</td><td class="num">403대</td><td class="num">19.1% 개선</td></tr>
-              <tr><td>시계열 80:20 (7/24~)</td><td>1,200건</td><td class="num accent-num">207대</td><td class="num">225대</td><td class="num">8.0% 개선</td></tr>
-              <tr><td>시계열 80:20 (공연)</td><td>196건</td><td class="num accent-num">444대</td><td class="num">503대</td><td class="num">11.7% 개선</td></tr>
-              <tr><td>혼잡 등급 적중률</td><td>5,926건</td><td class="num accent-num">87.2%</td><td class="num">—</td><td class="num">혼잡 정밀도 74.1%</td></tr>
+              <tr><td>전체 시간대</td><td>5,926건</td><td class="num accent-num">136대</td><td class="num">183대</td><td class="num">오차 25.7% 감소</td></tr>
+              <tr><td>공연 있는 시간대</td><td>929건</td><td class="num accent-num">326대</td><td class="num">403대</td><td class="num">오차 19.1% 감소</td></tr>
+              <tr><td>하반기(7/24~) 따로 확인</td><td>1,200건</td><td class="num accent-num">207대</td><td class="num">225대</td><td class="num">오차 8.0% 감소</td></tr>
+              <tr><td>하반기 공연 시간대</td><td>196건</td><td class="num accent-num">444대</td><td class="num">503대</td><td class="num">오차 11.7% 감소</td></tr>
+              <tr><td>여유·보통·혼잡 등급 일치</td><td>5,926건</td><td class="num accent-num">87.2%</td><td class="num">—</td><td class="num">10번 중 약 9번 적중</td></tr>
             </tbody>
           </table>
         </div>
@@ -972,7 +974,7 @@
         <span class="section-tag">07 · 시간 분산 효과와 적용 사례</span>
         <span class="section-note">파급효과</span>
       </div>
-      <h2 class="title">입·출차 시간을 조금만 옮겨도 주차 여유가 커지고 추가 요금은 0원일 수 있습니다</h2>
+      <h2 class="title">조금 일찍 도착하고, 끝나고 1시간 쉬다 나가면 추가 주차비 0원으로 정체를 피합니다</h2>
       <p class="lead">2025년 공연일 실측 분산 효과와 2026년 11월 27일 동시 공연(조용필 + 다이나믹 듀오, 추정 15,000명) 적용 결과입니다.</p>
     </div>
 
@@ -1034,23 +1036,23 @@
   <section class="slide">
     <div>
       <div class="top-bar">
-        <span class="section-tag">08 · 운영 구조와 향후 확장</span>
-        <span class="section-note">구체성 및 실현가능성</span>
+        <span class="section-tag">08 · 유지비 0원 운영 구조와 확장성</span>
+        <span class="section-note">대회 종료 후에도 계속 돌아가는 구조</span>
       </div>
-      <h2 class="title">서버 유지비 없는 정적 웹·PWA 앱 구조와 일일 자동 갱신 파이프라인을 갖췄습니다</h2>
-      <p class="lead">API 키 노출이나 별도 DB 서버 비용 없이 모바일 홈 화면 앱 설치·오프라인 동작을 지원하며, 향후 주차장 센서 추가 개방 시 즉시 연동됩니다.</p>
+      <h2 class="title">서버비 부담 때문에 대회 끝나고 닫히지 않도록, 정적 웹·자동 갱신 구조로 만들었습니다</h2>
+      <p class="lead">대학생 팀 프로젝트 특성상 유료 클라우드·DB를 쓰면 대회 이후 유지가 어렵기 때문에, 서버 비용 0원으로 최신 공연 일정이 매일 반영되도록 설계했습니다.</p>
     </div>
 
     <div class="main">
       <div class="v-divider-cols">
         <div style="display:flex;flex-direction:column;justify-content:space-between;">
           <div>
-            <h3 class="subhead">현재 상용 운영 및 품질 검증 현황</h3>
+            <h3 class="subhead">대회 이후에도 끊기지 않는 운영·검증 구성</h3>
             <ul class="plain-list">
-              <li><strong>정적 웹 &amp; PWA 오프라인 앱:</strong> 초기 번들 92.3 kB(gzip) 경량 구조에 Service Worker와 웹 매니페스트를 적용해 모바일 앱 설치 및 공연장 내부 오프라인 동작을 지원합니다.</li>
-              <li><strong>실시간 API 프록시:</strong> Vercel Edge 리라이트(/api/live-parking)를 두어 브라우저 CORS 차단 없이 실시간 주차현황을 조회합니다.</li>
-              <li><strong>공연 일정 일일 자동 갱신:</strong> 매일 오전 10시 GitHub Actions가 향후 3개월 공식 공연 일정을 수집·검증해 자동 반영합니다.</li>
-              <li><strong>계층 분리 및 자동 검증:</strong> 도메인 규칙, 데이터 모델, UI를 분리하고 Strict TypeScript 0오류, 단위 테스트 20개 통과, 취약점 0건을 유지합니다.</li>
+              <li><strong>휴대폰 앱처럼 설치 &amp; 오프라인 사용:</strong> 홈 화면에 앱으로 추가할 수 있고, 통신이 약한 공연장 안에서도 저장한 주차 위치와 요금 계산기를 바로 열 수 있습니다.</li>
+              <li><strong>유료 서버 비용 0원:</strong> 별도 유료 클라우드나 DB 없이 브라우저에서 바로 계산되므로 학기·대회가 끝나도 서비스가 닫히지 않습니다.</li>
+              <li><strong>매일 아침 공연 일정 자동 갱신:</strong> 매일 오전 10시마다 공식 홈페이지의 향후 3개월 공연 일정을 자동으로 확인해 새 공연을 반영합니다.</li>
+              <li><strong>계산 오류 자동 점검:</strong> 주차요금·공휴일·환승할인·남3/남4문 구분 등 21가지 테스트를 통과해야만 배포되도록 묶어 두었습니다.</li>
             </ul>
           </div>
           <div class="note-box">
@@ -1118,29 +1120,29 @@
       <div class="demo-steps">
         <div class="demo-step">
           <div class="step-no">STEP 01</div>
-          <h4>주차 지도 &amp; 앱 설치</h4>
-          <p>상단에서 지금 남은 자리와 2시간 뒤 추세를 확인하고, 모바일·Chrome에서 ‘앱 설치’로 홈 화면 앱 실행까지 확인할 수 있습니다.</p>
+          <h4>3초 맞춤 길잡이 &amp; 지도</h4>
+          <p>첫 화면에서 출발 시점·방면·목적지만 눌러 남은 자리·우회 출입문·환승 주차장·예상 요금을 한눈에 확인하고 남3·남4문 별도 표시도 눌러봅니다.</p>
         </div>
         <div class="demo-step">
           <div class="step-no">STEP 02</div>
-          <h4>혼잡 예측 및 환승 비교</h4>
-          <p>12월 공연 칩과 14·17·19시 회차를 골라 도착·출차 분산 효과를 보고, Park &amp; Ride 방면 필터와 하단 데이터 품질 타임라인을 확인합니다.</p>
+          <h4>시간대별 예측 &amp; 쉬다 출차 비교</h4>
+          <p>공연 칩과 14·17·19시 회차를 골라 언제 도착·출차하면 덜 막히는지 보고, 일 최대요금 도달 시 ‘추가 주차비 0원’ 안내를 확인합니다.</p>
         </div>
         <div class="demo-step">
           <div class="step-no">STEP 03</div>
-          <h4>요금 연동 및 일정 공유</h4>
-          <p>예측 화면의 ‘이 일정으로 요금 계산하기’로 입·출차 시각을 정산 티켓에 연동하고, 상단 링크 공유·캘린더(.ics) 저장을 실행합니다.</p>
+          <h4>요금 계산기 연동 &amp; 뒤로가기</h4>
+          <p>‘이 일정으로 요금 계산하기’로 예상 요금을 확인하고, 휴대폰 뒤로가기나 상단 복귀 버튼으로 홈 화면으로 편하게 돌아옵니다.</p>
         </div>
       </div>
 
       <table style="margin-top:12px;">
         <thead>
-          <tr><th>심사 기준</th><th>핵심 근거</th></tr>
+          <tr><th>심사 기준</th><th>우리가 집중한 핵심 내용</th></tr>
         </thead>
         <tbody>
-          <tr><td><strong>공공데이터 활용성</strong></td><td>한국체육산업개발 개방 데이터 2종 + 공식 3개월 공연 일정(28건) + 서울시설공단·기상·KASA 융합</td></tr>
-          <tr><td><strong>독창성 · 품질</strong></td><td>원본 358일 중 이상 집계 111일 자동 규명(오차 34.0% 감축), 실시간↔예측 대조, 4방면 환승 비교</td></tr>
-          <tr><td><strong>우수성 · 실현가능성</strong></td><td>5-Fold MAE 136대(R² 0.898), PWA 오프라인 설치 지원(92.3 kB gzip), 테스트 20/20 통과 및 일일 자동 갱신</td></tr>
+          <tr><td><strong>공공데이터 활용성</strong></td><td>한국체육산업개발 개방 데이터 2종 + 공식 3개월 공연 일정(28건) + 서울시설공단 공영주차장·날씨·공휴일 결합</td></tr>
+          <tr><td><strong>독창성 · 사용성</strong></td><td>비정상 기록 111일 직접 정제(오차 34% 감소), ‘3초 맞춤 길잡이’ 한눈에 결론 카드, 남3·남4문 별도 표시 및 평일 월주차 안내</td></tr>
+          <tr><td><strong>우수성 · 실현가능성</strong></td><td>평균 오차 136대(등급 적중 87.2%), 서버 유지비 0원 구조, 휴대폰 앱 설치·오프라인 지원 및 매일 공연 일정 자동 갱신</td></tr>
         </tbody>
       </table>
     </div>

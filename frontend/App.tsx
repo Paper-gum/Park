@@ -1,13 +1,14 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HeaderNav, MobileBottomNav } from './components/HeaderNav';
 import type { AppPage } from './components/HeaderNav';
 import { ParkingMap } from './components/ParkingMap';
 import { ParkingMemo } from './components/ParkingMemo';
 import { PwaBanners } from './components/PwaBanners';
+import { QuickDecisionCard } from './components/QuickDecisionCard';
 import type { PlannerPrefill, UrlPlanParams } from './components/CongestionPlanner';
 import { koreaDate, koreaHour } from './domain/calendar';
-import { matchVenue, type VenueInfo } from './domain/constants';
+import { matchVenue, SOURCES, type VenueInfo } from './domain/constants';
 import { summarizeShortTermTrend } from './domain/congestion';
 import { useLiveParking } from './hooks/useLiveParking';
 import { useParkDatasets } from './hooks/useParkDatasets';
@@ -46,9 +47,34 @@ function parseInitialUrlState(): { initialPage: AppPage; urlPlan: UrlPlanParams 
   };
 }
 
+function parsePageFromLocation(): AppPage {
+  if (typeof window === 'undefined') return 'map';
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab === 'memo') return 'memo';
+  if (tab === 'planner') return 'planner';
+  const hasPlanParams = Boolean(
+    params.get('event') ||
+      params.get('date') ||
+      params.get('start') ||
+      params.get('end') ||
+      params.get('weather') ||
+      params.get('venue') ||
+      params.get('hasEvent'),
+  );
+  return hasPlanParams ? 'planner' : 'map';
+}
+
+function buildUrlForPage(nextPage: AppPage): string {
+  const pathname = window.location.pathname;
+  return nextPage === 'map' ? pathname : `${pathname}?tab=${nextPage}`;
+}
+
 export default function App() {
   const [{ initialPage, urlPlan }] = useState(parseInitialUrlState);
   const [page, setPage] = useState<AppPage>(initialPage);
+  const pageRef = useRef<AppPage>(initialPage);
+  pageRef.current = page;
   const [selectedZoneId, setSelectedZoneId] = useState('P5');
   const [plannerPrefill, setPlannerPrefill] = useState<PlannerPrefill | null>(null);
   const [memoPrefill, setMemoPrefill] = useState<MemoPrefill | null>(null);
@@ -57,6 +83,65 @@ export default function App() {
   const forecastWeather = useWeatherForecast();
   const datasets = useParkDatasets();
   const pwa = usePwaInstall();
+
+  const navigateToPage = useCallback((nextPage: AppPage) => {
+    const prevPage = pageRef.current;
+    if (prevPage === nextPage) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.history.pushState(
+        { page: nextPage, prevPage },
+        '',
+        buildUrlForPage(nextPage),
+      );
+    }
+    pageRef.current = nextPage;
+    setPage(nextPage);
+  }, []);
+
+  const goHome = useCallback(() => {
+    if (typeof window !== 'undefined' && window.history.state?.prevPage === 'map') {
+      window.history.back();
+      return;
+    }
+    navigateToPage('map');
+  }, [navigateToPage]);
+
+  // Seed browser history on mount and sync with hardware/browser Back & Forward buttons
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const currentState = window.history.state as { page?: AppPage; seededFromDeepLink?: boolean } | null;
+
+    if (initialPage !== 'map' && !currentState?.seededFromDeepLink) {
+      const fullCurrentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.history.replaceState({ page: 'map' }, '', window.location.pathname);
+      window.history.pushState(
+        { page: initialPage, prevPage: 'map', seededFromDeepLink: true },
+        '',
+        fullCurrentUrl,
+      );
+    } else if (!currentState?.page) {
+      window.history.replaceState(
+        { ...currentState, page: initialPage },
+        '',
+        `${window.location.pathname}${window.location.search}${window.location.hash}`,
+      );
+    }
+
+    function handlePopState(event: PopStateEvent) {
+      const statePage = (event.state as { page?: unknown } | null)?.page;
+      const resolvedPage: AppPage =
+        statePage === 'map' || statePage === 'planner' || statePage === 'memo'
+          ? statePage
+          : parsePageFromLocation();
+      setPage(resolvedPage);
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [initialPage]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -86,23 +171,33 @@ export default function App() {
 
   function openPlannerForVenue(venueName: string, hasEvent = true) {
     setPlannerPrefill({ venueName, hasEvent, token: Date.now() });
-    setPage('planner');
+    navigateToPage('planner');
+  }
+
+  function openPlannerDetail(params: { venueName: string; hasEvent: boolean; eventId?: string; date?: string }) {
+    setPlannerPrefill({ ...params, token: Date.now() });
+    navigateToPage('planner');
   }
 
   function openMapForZone(zoneId: string) {
     setSelectedZoneId(zoneId);
-    setPage('map');
+    goHome();
   }
 
   function openMemoWithPlan(plan: Omit<MemoPrefill, 'token'>) {
     setMemoPrefill({ ...plan, token: Date.now() });
-    setPage('memo');
+    navigateToPage('memo');
   }
 
   return (
     <ErrorBoundary>
       <div className="site-shell">
-        <HeaderNav page={page} onChangePage={setPage} live={live} pwa={pwa} />
+        <HeaderNav
+          page={page}
+          onChangePage={next => (next === 'map' ? goHome() : navigateToPage(next))}
+          live={live}
+          pwa={pwa}
+        />
         <PwaBanners pwa={pwa} />
 
         <main className="content">
@@ -110,20 +205,28 @@ export default function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <h1>올림픽공원 주차 지도</h1>
-                  <p className="page-sub">목적지를 고르거나 P1A~P11·소마·그린존 구역을 눌러 가까운 출입문과 분산 경로를 확인하세요.</p>
+                  <h1>올림픽공원 주차 길잡이 &amp; 구역 지도</h1>
+                  <p className="page-sub">출발 시점·방면·목적지만 고르면 남은 자리부터 진입문·환승 주차장·예상 요금까지 한 카드에서 바로 보여드려요.</p>
                 </div>
               </div>
-              <ParkingMap
+              <QuickDecisionCard
                 live={live}
                 shortTermTrend={shortTermTrend}
+                datasets={datasets}
+                forecastWeather={forecastWeather}
+                selectedZoneId={selectedZoneId}
+                onSelectZone={setSelectedZoneId}
+                onOpenPlannerDetail={openPlannerDetail}
+                onOpenFeeCalculator={() => navigateToPage('memo')}
+              />
+              <ParkingMap
                 selectedZoneId={selectedZoneId}
                 onSelectZone={setSelectedZoneId}
                 onOpenPlanner={openPlannerForVenue}
               />
             </>
           ) : page === 'memo' ? (
-            <ParkingMemo prefill={memoPrefill} />
+            <ParkingMemo prefill={memoPrefill} onBackHome={goHome} />
           ) : (
             <Suspense fallback={<div className="panel empty-chart">혼잡도 예측 화면을 불러오는 중...</div>}>
               <CongestionPlanner
@@ -134,12 +237,33 @@ export default function App() {
                 initialUrlPlan={urlPlan}
                 onOpenMapZone={openMapForZone}
                 onOpenMemoWithPlan={openMemoWithPlan}
+                onBackHome={goHome}
               />
             </Suspense>
           )}
         </main>
 
-        <MobileBottomNav page={page} onChangePage={setPage} />
+        <footer className="site-footer" aria-label="프로젝트 및 데이터 출처 안내">
+          <div className="footer-inner">
+            <div className="footer-about">
+              <strong>올팍 주차플랜 · 2026 한국체육산업개발(주) 공공데이터 활용 경진대회 출품작</strong>
+              <p>
+                공연 보러 갈 때마다 북2문·남2문 주차장을 돌며 겪은 불편함에서 출발해, 공공데이터포털 개방 데이터(7,803건)와 실시간 주차 현황을 직접 정제·연결해 만든 비공식 주차 안내 웹앱입니다.
+              </p>
+            </div>
+            <div className="footer-links">
+              <a href={SOURCES.competition} target="_blank" rel="noreferrer">공모전 공고</a>
+              <a href={SOURCES.history} target="_blank" rel="noreferrer">공공데이터포털 원천 데이터</a>
+              <a href={SOURCES.parking} target="_blank" rel="noreferrer">공식 주차·요금 안내</a>
+              <a href="https://github.com/Paper-gum/Park" target="_blank" rel="noreferrer">GitHub 저장소</a>
+            </div>
+          </div>
+        </footer>
+
+        <MobileBottomNav
+          page={page}
+          onChangePage={next => (next === 'map' ? goHome() : navigateToPage(next))}
+        />
       </div>
     </ErrorBoundary>
   );

@@ -15,7 +15,7 @@ interface HeaderNavProps {
 }
 
 const NAV_ITEMS: readonly { id: AppPage; label: string; Icon: typeof Map }[] = [
-  { id: 'map', label: '주차 지도', Icon: Map },
+  { id: 'map', label: '길잡이 · 지도', Icon: Map },
   { id: 'planner', label: '혼잡도 예측', Icon: CalendarClock },
   { id: 'memo', label: '내 주차', Icon: Ticket },
 ];
@@ -29,7 +29,10 @@ export function HeaderNav({ page, onChangePage, live, pwa }: HeaderNavProps) {
       <div className="header-inner">
         <button type="button" className="brand" onClick={() => onChangePage('map')}>
           <span className="brand-mark" aria-hidden="true"><SquareParking size={20} /></span>
-          <span>올팍 주차플랜</span>
+          <span className="brand-text-wrap">
+            <span>올팍 주차플랜</span>
+            <small className="brand-contest-tag">KSPO 공공데이터 공모전</small>
+          </span>
         </button>
 
         <div className="header-right-cluster">
