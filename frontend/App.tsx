@@ -39,11 +39,17 @@ function parseInitialUrlState(): { initialPage: AppPage; urlPlan: UrlPlanParams 
 
   const hasPlanParams = Boolean(eventId || date || start || end || weatherMode || venue || hasEvent !== undefined);
   const initialPage: AppPage =
-    tab === 'memo' ? 'memo' : tab === 'planner' || hasPlanParams ? 'planner' : 'map';
+    tab === 'memo'
+      ? 'memo'
+      : tab === 'map'
+        ? 'map'
+        : tab === 'planner' || hasPlanParams
+          ? 'planner'
+          : 'map';
 
   return {
     initialPage,
-    urlPlan: hasPlanParams ? { eventId, date, start, end, weatherMode, venue, hasEvent } : null,
+    urlPlan: initialPage === 'planner' && hasPlanParams ? { eventId, date, start, end, weatherMode, venue, hasEvent } : null,
   };
 }
 
@@ -52,6 +58,7 @@ function parsePageFromLocation(): AppPage {
   const params = new URLSearchParams(window.location.search);
   const tab = params.get('tab');
   if (tab === 'memo') return 'memo';
+  if (tab === 'map') return 'map';
   if (tab === 'planner') return 'planner';
   const hasPlanParams = Boolean(
     params.get('event') ||
@@ -206,7 +213,7 @@ export default function App() {
               <div className="page-heading">
                 <div>
                   <h1>올림픽공원 주차 길잡이 &amp; 구역 지도</h1>
-                  <p className="page-sub">출발 시점·방면·목적지만 고르면 남은 자리부터 진입문·환승 주차장·예상 요금까지 한 카드에서 바로 보여드려요.</p>
+                  <p className="page-sub">공연 전 도착 시간을 바꾸거나 환승을 고르면 혼잡과 주차비 차이가 바로 보입니다.</p>
                 </div>
               </div>
               <QuickDecisionCard

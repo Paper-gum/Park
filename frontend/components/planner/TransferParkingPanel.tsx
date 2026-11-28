@@ -13,6 +13,7 @@ import {
 
 const MONGCHON_VENUES = new Set(['K-아트홀', '우리금융아트홀', '소마미술관', '평화의 광장']);
 const STAY_HOUR_OPTIONS = [3, 4, 5, 6] as const;
+const PASSENGER_OPTIONS = [1, 2, 3, 4] as const;
 
 function clampStayOption(hours: number): (typeof STAY_HOUR_OPTIONS)[number] {
   if (hours <= 3) return 3;
@@ -51,7 +52,8 @@ export function TransferParkingPanel({
   const [stayHours, setStayHours] = useState<(typeof STAY_HOUR_OPTIONS)[number]>(() => clampStayOption(defaultStayHours));
   const [applyTransitDiscount, setApplyTransitDiscount] = useState(true);
   const [corridor, setCorridor] = useState<TransferCorridor>('all');
-  const [includeSubwayFare, setIncludeSubwayFare] = useState(false);
+  const [includeSubwayFare, setIncludeSubwayFare] = useState(true);
+  const [passengers, setPassengers] = useState<number>(1);
 
   useEffect(() => {
     setStayHours(clampStayOption(defaultStayHours));
@@ -72,8 +74,9 @@ export function TransferParkingPanel({
       preferMongchon,
       corridor,
       includeSubwayFare,
+      passengers,
     });
-  }, [dataset, isWeekendOrHoliday, targetHour, stayHours, applyTransitDiscount, preferMongchon, corridor, includeSubwayFare]);
+  }, [dataset, isWeekendOrHoliday, targetHour, stayHours, applyTransitDiscount, preferMongchon, corridor, includeSubwayFare, passengers]);
 
   if (!dataset || !recommendations.length) return null;
 
@@ -121,6 +124,19 @@ export function TransferParkingPanel({
               </button>
             ))}
           </div>
+          <div className="transfer-stay-group" role="group" aria-label="동승 인원">
+            {PASSENGER_OPTIONS.map(count => (
+              <button
+                key={count}
+                type="button"
+                className="transfer-stay-pill"
+                aria-pressed={passengers === count}
+                onClick={() => setPassengers(count)}
+              >
+                {count}명
+              </button>
+            ))}
+          </div>
           <label className="check transfer-discount-check">
             <input
               type="checkbox"
@@ -135,7 +151,7 @@ export function TransferParkingPanel({
               checked={includeSubwayFare}
               onChange={event => setIncludeSubwayFare(event.target.checked)}
             />
-            <span>지하철 왕복 운임 예시 포함 (+{formatNumber(SUBWAY_ROUND_TRIP_FARE)}원)</span>
+            <span>지하철 왕복 운임 {passengers}인 포함 (+{formatNumber(SUBWAY_ROUND_TRIP_FARE * passengers)}원)</span>
           </label>
         </div>
       </div>
@@ -194,13 +210,13 @@ export function TransferParkingPanel({
               <div className="transfer-fee-box">
                 <div>
                   <span className="transfer-fee-label">
-                    {stayHours}시간 예상 {includeSubwayFare ? '총비용' : '요금'}
+                    {stayHours}시간 예상 {includeSubwayFare ? `${passengers}인 총비용` : '주차 요금'}
                     {item.fee.discountApplied
                       ? ' (환승 50% 적용)'
                       : !item.meta.transitDiscountEligible
                         ? ' (1급지 환승할인 제외 가능)'
                         : ''}
-                    {includeSubwayFare ? ` · 지하철 왕복 ${formatNumber(item.subwayFare)}원 포함` : ''}
+                    {includeSubwayFare ? ` · 지하철 왕복 ${passengers}인 ${formatNumber(item.subwayFare)}원 포함` : ''}
                   </span>
                   <div className="transfer-fee-values">
                     <strong>{formatNumber(displayCost)}원</strong>
@@ -237,9 +253,9 @@ export function TransferParkingPanel({
           <span>
             <strong>실측 교차 분석 ({dataset.period.start} ~ {dataset.period.end}, {dataset.period.days}일):</strong>{' '}
             {cheonhoOverflow && bokjeongOverflow
-              ? `2025년 올림픽공원 만차 공연일(${dataset.overlapSummary.overflowDays}일 · ${dataset.overlapSummary.window}) 기준 천호역은 순 ${formatSignedRate(cheonhoOverflow.net)}대/h, 복정역은 순 ${formatSignedRate(bokjeongOverflow.net)}대/h로 출차가 더 많아 진입 여유가 있었습니다. `
+              ? `2025년 올림픽공원 만차 공연일 중 교차 분석한 ${dataset.overlapSummary.overflowDays}일(${dataset.overlapSummary.window})에는 천호역 순 ${formatSignedRate(cheonhoOverflow.net)}대/h, 복정역 순 ${formatSignedRate(bokjeongOverflow.net)}대/h로 출차가 입차보다 많았습니다. `
               : ''}
-            본 데이터는 시간대별 입·출차 통계이며 공영주차장 실시간 잔여 면수는 제공하지 않습니다. 환승 할인은 대중교통 하차 후 30분 이내 동일 교통카드 정산 시 적용됩니다(지하철 운임 별도).
+            본 데이터는 시간대별 차량 흐름 통계이며 실제 빈자리·진입 대기시간은 별도 관측이 필요합니다. 환승 할인은 대중교통 하차 후 30분 이내 동일 교통카드 정산 시 적용됩니다(지하철 운임 별도).
           </span>
         </p>
         <a href={SOURCES.seoulParking} target="_blank" rel="noreferrer">

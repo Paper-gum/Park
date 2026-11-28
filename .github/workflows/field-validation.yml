@@ -1,0 +1,40 @@
+name: Collect Live Field Validation on Event Days
+
+on:
+  # 제출 심사 기간 중 라이브 화면/PPTX가 미완성 데이터로 덮어씌워지지 않도록 수동 실행만 유지
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  collect-field-log:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Collect live parking sample and rebuild validation JSON
+        run: node scripts/log-live-parking.mjs --once --only-event-days --auto-stats
+      - name: Update Slide 10 PPTX when 2026-11-29 snapshot is available
+        if: hashFiles('frontend/public/data/field-validation-2026-11-29.json') != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Sync 2-day field stats into presentation PPTX
+        if: hashFiles('frontend/public/data/field-validation-2026-11-29.json') != ''
+        run: |
+          pip install --quiet python-pptx
+          python scripts/update-ppt-field-stats.py
+      - name: Commit updated field log, JSON snapshots, and PPTX
+        run: |
+          if ! git diff --quiet field-log frontend/public/data docs/files/올팍주차플랜_발표자료.pptx || [ -n "$(git status --porcelain field-log frontend/public/data)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add field-log frontend/public/data/field-validation*.json docs/files/올팍주차플랜_발표자료.pptx
+            git commit -m "chore: update event-day field validation stats and PPTX"
+            git push
+          fi

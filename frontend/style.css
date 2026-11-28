@@ -722,6 +722,106 @@ code {
   border-color: #0f766e;
 }
 
+.chart-key i.surge {
+  width: 14px;
+  height: 10px;
+  border: 1px dashed #ea580c;
+  border-radius: 2px;
+  background: rgba(254, 215, 170, 0.7);
+}
+
+.surge-highlight-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-validation-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.field-validation-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.field-validation-head h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.field-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.field-validation-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-validation-table th,
+.field-validation-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.field-validation-table th:first-child,
+.field-validation-table td:first-child {
+  text-align: left;
+  font-weight: 700;
+}
+
+.field-validation-table thead th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 750;
+  font-size: 12px;
+}
+
+.field-takeaways {
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.field-phase-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #475569;
+  vertical-align: middle;
+}
+
+.field-phase-tag[data-phase='출차'] {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
 .status {
   display: inline-flex;
   gap: 5px;
@@ -3209,6 +3309,8 @@ button {
 
 .qg-controls {
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 14px 16px;
   border-radius: 12px;
   background: #f8fafc;
@@ -3265,13 +3367,15 @@ button {
   color: #ffffff;
 }
 
-.qg-corridor-pills {
+.qg-corridor-pills,
+.qg-passenger-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.qg-corridor-pills button {
+.qg-corridor-pills button,
+.qg-passenger-pills button {
   padding: 6px 11px;
   border-radius: 99px;
   border: 1px solid #cbd5e1;
@@ -3282,7 +3386,8 @@ button {
   white-space: nowrap;
 }
 
-.qg-corridor-pills button[aria-pressed='true'] {
+.qg-corridor-pills button[aria-pressed='true'],
+.qg-passenger-pills button[aria-pressed='true'] {
   background: var(--navy);
   border-color: var(--navy);
   color: #ffffff;
@@ -3293,6 +3398,8 @@ button {
   flex-wrap: wrap;
   gap: 10px 14px;
   padding-top: 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .qg-inline-select,
@@ -3302,15 +3409,21 @@ button {
   font-size: 12px;
   font-weight: 700;
   color: #475569;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .qg-inline-select {
   flex: 1 1 320px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .qg-inline-select select,
 .qg-inline-date input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 38px;
   padding: 6px 10px;
   border-radius: 8px;
@@ -3319,6 +3432,8 @@ button {
   color: var(--ink);
   font-size: 13.5px;
   font-weight: 650;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 
 .qg-result {
@@ -3524,9 +3639,30 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.qg-fee-highlight.park-cheaper {
+  color: #b45309;
+}
+
 .qg-fee-highlight strong {
   font-size: 14px;
   font-weight: 800;
+}
+
+.qg-inline-memo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.qg-inline-memo-btn:hover {
+  border-color: var(--blue);
 }
 
 .qg-free-tip {
@@ -3625,6 +3761,10 @@ button {
 
   .qg-controls {
     padding: 12px;
+  }
+
+  .qg-inline-select {
+    flex: 1 1 100%;
   }
 
   .qg-result {

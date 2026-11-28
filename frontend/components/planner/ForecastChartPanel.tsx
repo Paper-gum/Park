@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatNumber, hourLabel } from '../../domain/calendar';
 import { CAPACITY } from '../../domain/constants';
-import { formatRemainingSpots } from '../../domain/congestion';
+import { findFastestSurgeWindow, formatRemainingSpots } from '../../domain/congestion';
 import type { HourlyChartPoint } from '../../domain/congestion';
 
 interface ForecastChartPanelProps {
@@ -33,6 +33,7 @@ export function ForecastChartPanel({
   currentHour = null,
 }: ForecastChartPanelProps) {
   const [chartMetric, setChartMetric] = useState<'available' | 'cars'>('available');
+  const fastestSurge = hasData ? findFastestSurgeWindow(chart) : null;
 
   return (
     <section className="panel forecast" aria-labelledby="forecast-title">
@@ -51,10 +52,20 @@ export function ForecastChartPanel({
 
       {hasData ? (
         <>
+          {fastestSurge && (
+            <div className="surge-highlight-bar" role="status">
+              <strong>가장 빠르게 늘어나는 1시간:</strong>{' '}
+              <span>
+                {fastestSurge.fromTime} → {fastestSurge.toTime} (+{formatNumber(fastestSurge.deltaCars)}대 ·{' '}
+                {formatNumber(fastestSurge.fromCars)}→{formatNumber(fastestSurge.toCars)}대)
+              </span>
+            </div>
+          )}
           <div className="chart-key">
             <span><i className={chartMetric === 'available' ? 'green' : ''} />{chartMetric === 'available' ? '선택 조건 남은 자리' : '선택 조건 주차 대수'}</span>
             <span><i />공연 없는 날 평균</span>
             <span><i />변동 폭(20~80%)</span>
+            {fastestSurge && <span><i className="surge" />가장 빠른 1시간 급증</span>}
           </div>
           <div className="chart" role="img" aria-label="시간대별 예상 남은 자리 및 주차대수 차트">
             <ResponsiveContainer width="100%" height={280}>
@@ -74,6 +85,16 @@ export function ForecastChartPanel({
                       : `${formatNumber(Number(value))}${unit}`;
                   }}
                 />
+                {fastestSurge && (
+                  <ReferenceArea
+                    x1={fastestSurge.fromTime}
+                    x2={fastestSurge.toTime}
+                    fill="#fed7aa"
+                    fillOpacity={0.45}
+                    stroke="#ea580c"
+                    strokeDasharray="3 3"
+                  />
+                )}
                 {currentHour !== null && (
                   <ReferenceLine
                     x={hourLabel(currentHour)}

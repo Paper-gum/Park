@@ -22,14 +22,17 @@ import {
 import {
   buildArrivalPlan,
   buildDeparturePlan,
+  buildLiveForecastReference,
   classifyCongestion,
   computeEventPeakBadge,
-  computeLiveCalibration,
   evaluateDelayedDepartureFee,
+  findFastestSurgeWindow,
   findPeakPoint,
   remainingSpots,
   summarizeShortTermTrend,
 } from '../frontend/domain/congestion.ts';
+import { DYNAMIC_DUO_FIELD_VALIDATION } from '../frontend/domain/fieldValidation.ts';
+import { buildFieldValidationSnapshot } from './build-field-validation.mjs';
 import { calculateParkingFee } from '../frontend/domain/parkingFee.ts';
 import { buildQuickDecision } from '../frontend/domain/quickGuide.ts';
 import { calculateTransferLotFee, recommendTransferLots, SUBWAY_ROUND_TRIP_FARE } from '../frontend/domain/transferParking.ts';
@@ -354,13 +357,16 @@ test('Model: preserves forecast temperature under dry/rain overrides and builds 
   assert.equal(timeline.nonConcertOverflowDays, 2);
 });
 
-test('Fusion: computes live calibration, short-term trend, and multi-day event peak badge', () => {
-  const higher = computeLiveCalibration(1980, 1960); // 90% vs 70% (+20%p)
-  assert.equal(higher.status, 'higher');
-  assert.equal(higher.ratioDeltaPct, 20);
-
-  const aligned = computeLiveCalibration(1540, 1960); // 70% vs 70%
-  assert.equal(aligned.status, 'aligned');
+test('Fusion: separates 2,200 live 3-gate count from 2,800 park forecast without subtraction', () => {
+  const ref = buildLiveForecastReference(1980, 1960);
+  assert.equal(ref.liveCars, 1980);
+  assert.equal(ref.liveCapacity, 2200);
+  assert.equal(ref.liveStatus.tone, 'busy'); // 90% of 2,200 (80~91%=busy)
+  assert.equal(ref.predictedParkCars, 1960);
+  assert.equal(ref.parkCapacity, 2800);
+  assert.equal(ref.predictedStatus.tone, 'normal'); // 70% of 2,800
+  assert.ok(ref.scopeNotice.includes('2,200면'));
+  assert.ok(ref.scopeNotice.includes('2,800면'));
 
   const dayChart = model.predictDay({
     date: '2026-12-05',
@@ -385,11 +391,11 @@ test('Fusion: computes live calibration, short-term trend, and multi-day event p
   assert.ok(badgeRes.peakCars > 2000);
 });
 
-test('TransferParking: prioritizes selected corridor and adds subway round-trip fare when enabled', () => {
+test('TransferParking: prioritizes selected corridor and computes 1..3 passenger total cost vs park', () => {
   const transferJson = JSON.parse(
     fs.readFileSync(new URL('../frontend/public/data/transfer-parking.json', import.meta.url), 'utf8'),
   );
-  const southWithSubway = recommendTransferLots({
+  const south1 = recommendTransferLots({
     dataset: transferJson,
     isWeekendOrHoliday: true,
     targetHour: 16,
@@ -398,15 +404,42 @@ test('TransferParking: prioritizes selected corridor and adds subway round-trip 
     preferMongchon: false,
     corridor: 'south',
     includeSubwayFare: true,
+    passengers: 1,
   });
-  assert.equal(southWithSubway[0].lot.id, 'bokjeong');
-  assert.equal(southWithSubway[0].corridorMatch, true);
-  assert.equal(southWithSubway[0].subwayFare, SUBWAY_ROUND_TRIP_FARE);
-  assert.equal(southWithSubway[0].totalCost, southWithSubway[0].fee.finalFee + SUBWAY_ROUND_TRIP_FARE);
-  assert.equal(
-    southWithSubway[0].totalSavingsVsPark,
-    southWithSubway[0].parkReferenceFee - southWithSubway[0].totalCost,
-  );
+  assert.equal(south1[0].lot.id, 'bokjeong');
+  assert.equal(south1[0].corridorMatch, true);
+  assert.equal(south1[0].passengers, 1);
+  assert.equal(south1[0].subwayFare, SUBWAY_ROUND_TRIP_FARE);
+  assert.equal(south1[0].totalCost, 9820);
+  assert.equal(south1[0].totalSavingsVsPark, 3980);
+
+  const south2 = recommendTransferLots({
+    dataset: transferJson,
+    isWeekendOrHoliday: true,
+    targetHour: 16,
+    visitMinutes: 240,
+    applyTransitDiscount: true,
+    preferMongchon: false,
+    corridor: 'south',
+    includeSubwayFare: true,
+    passengers: 2,
+  });
+  assert.equal(south2[0].totalCost, 12920);
+  assert.equal(south2[0].totalSavingsVsPark, 880);
+
+  const south3 = recommendTransferLots({
+    dataset: transferJson,
+    isWeekendOrHoliday: true,
+    targetHour: 16,
+    visitMinutes: 240,
+    applyTransitDiscount: true,
+    preferMongchon: false,
+    corridor: 'south',
+    includeSubwayFare: true,
+    passengers: 3,
+  });
+  assert.equal(south3[0].totalCost, 16020);
+  assert.equal(south3[0].totalSavingsVsPark, -2220);
 });
 
 // 9. PWA manifest & offline asset integrity tests
@@ -508,8 +541,10 @@ test('QuickGuide: unifies remaining spots, gate detour, corridor transfer lot, a
   const upcomingConcert = buildQuickDecision({
     mode: 'upcoming',
     zoneId: 'P5',
-    corridor: 'all',
+    corridor: 'south',
     stayHours: 4,
+    passengers: 1,
+    includeSubwayFare: true,
     liveCars: null,
     shortTermTrend: null,
     currentHour: 15,
@@ -524,6 +559,104 @@ test('QuickGuide: unifies remaining spots, gate detour, corridor transfer lot, a
   assert.ok(upcomingConcert.availableSpots !== null);
   assert.ok(upcomingConcert.statusBadge !== null);
   assert.ok(upcomingConcert.topTransfer !== null);
+  assert.ok(upcomingConcert.choiceComparison !== null);
+  assert.equal(upcomingConcert.choiceComparison.oneHourBefore.parkingFee, 13800);
+  assert.equal(upcomingConcert.choiceComparison.threeHoursBefore.parkingFee, 20000);
+  assert.equal(upcomingConcert.choiceComparison.threeHoursBefore.extraFeeVsOneHour, 6200);
+  assert.equal(upcomingConcert.choiceComparison.threeHoursBefore.alreadyCappedAtExit, true);
+  assert.equal(upcomingConcert.choiceComparison.transfer.totalCost, 9820);
+  assert.equal(upcomingConcert.choiceComparison.transfer.totalSavingsVsPark, 3980);
+
+  const upcomingConcert3Pax = buildQuickDecision({
+    mode: 'upcoming',
+    zoneId: 'P5',
+    corridor: 'south',
+    stayHours: 4,
+    passengers: 3,
+    includeSubwayFare: true,
+    liveCars: null,
+    shortTermTrend: null,
+    currentHour: 15,
+    today: '2026-11-25',
+    visitDate: '2026-11-27',
+    hasEvent: true,
+    startHour: 19,
+    endHour: 22,
+    chart: concertChart,
+    transferDataset: transferJson,
+  });
+  assert.equal(upcomingConcert3Pax.choiceComparison.transfer.totalCost, 16020);
+  assert.equal(upcomingConcert3Pax.choiceComparison.transfer.totalSavingsVsPark, -2220);
+});
+
+test('Forecast: detects fastest 1-hour surge, honest P5 copy, and 2026-11-28 field validation snapshot', () => {
+  const nov28Chart = model.predictDay({
+    date: '2026-11-28',
+    hasEvent: true,
+    startMinute: 19 * 60,
+    endMinute: 21 * 60 + 30,
+    audience: 16200,
+    weatherMode: 'dry',
+    weatherByKey: null,
+  });
+  const surge = findFastestSurgeWindow(nov28Chart);
+  assert.ok(surge !== null);
+  assert.equal(surge.fromTime, '13:00');
+  assert.equal(surge.toTime, '14:00');
+  assert.equal(surge.deltaCars, 497);
+
+  const p5 = findParkingZone('P5');
+  assert.ok(!p5.tip.includes('가장 먼저 만차'));
+  assert.ok(p5.tip.includes('도보 약 1분'));
+  assert.ok(p5.tip.includes('구역별로 확인하기 어렵'));
+
+  assert.ok(DYNAMIC_DUO_FIELD_VALIDATION.rows.length >= 5);
+  const totalSamples = DYNAMIC_DUO_FIELD_VALIDATION.rows.reduce((sum, r) => sum + r.samples, 0);
+  assert.ok(totalSamples >= 49);
+  assert.ok(DYNAMIC_DUO_FIELD_VALIDATION.exitSummary.length > 0);
+});
+
+test('Field validation: builds live + exit-time stats from CSV log and JSON snapshot', () => {
+  const csvContent = fs.readFileSync(new URL('../field-log/live-2026-11-28.csv', import.meta.url), 'utf8');
+  const snapshot = buildFieldValidationSnapshot({
+    date: '2026-11-28',
+    startStr: '18:00',
+    endStr: '20:30',
+    audience: 16200,
+    eventTitle: DYNAMIC_DUO_FIELD_VALIDATION.eventTitle,
+    csvContent,
+    model,
+  });
+  assert.ok(snapshot.rows.length >= 5);
+  assert.ok(snapshot.totalSamples >= 49);
+  for (const row of snapshot.rows) {
+    assert.equal(row.liveRatioPct, Math.round((row.liveAvgCars * 100) / CAPACITY.liveThreeGates));
+    assert.equal(row.predictedRatioPct, Math.round((row.predictedParkCars * 100) / CAPACITY.parkTotal));
+    assert.ok(['오전', '낮', '공연', '출차'].includes(row.phase));
+  }
+  const noonRow = snapshot.rows.find(r => r.hour === 12);
+  const onePmRow = snapshot.rows.find(r => r.hour === 13);
+  assert.equal(noonRow?.phase, '낮');
+  assert.equal(onePmRow?.phase, '낮');
+  assert.ok(snapshot.trendSummary.includes('3구간 중 2구간'));
+  assert.ok(snapshot.levelSummary.includes('58.1%'));
+  assert.ok(snapshot.levelSummary.includes('16,200명'));
+  assert.ok(snapshot.exitSummary.length > 0);
+  if (snapshot.rows.some(r => r.liveAvgCars > CAPACITY.liveThreeGates)) {
+    assert.ok(snapshot.levelSummary.includes('기준 면수 초과'));
+    assert.ok(snapshot.exitSummary.includes('기준 면수 초과'));
+    assert.ok(!/\b1\d{2}%/.test(snapshot.levelSummary));
+    assert.ok(!/\b1\d{2}%/.test(snapshot.exitSummary));
+  }
+
+  const generatedJson = JSON.parse(
+    fs.readFileSync(new URL('../frontend/public/data/field-validation.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(generatedJson.date, '2026-11-28');
+  assert.ok(Array.isArray(generatedJson.rows) && generatedJson.rows.length >= 5);
+  assert.ok(typeof generatedJson.exitSummary === 'string' && generatedJson.exitSummary.length > 0);
+  assert.ok(!/\b1\d{2}%/.test(generatedJson.levelSummary));
+  assert.ok(!/\b1\d{2}%/.test(generatedJson.exitSummary));
 });
 
 console.log(`\nAll ${passed} tests passed.`);

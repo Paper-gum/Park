@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarPlus, Check, Share2, Ticket } from 'lucide-react';
-import { buildCalendarIcs, formatNumber, hourLabel, isKoreaHoliday, koreaDate, koreaHour, parseTimeToMinutes } from '../domain/calendar';
+import { buildCalendarIcs, formatClock, formatNumber, hourLabel, isKoreaHoliday, koreaDate, koreaHour, parseTimeToMinutes } from '../domain/calendar';
 import { CAPACITY, matchVenue, SOURCES, VENUES } from '../domain/constants';
 import {
   buildArrivalPlan,
   buildDeparturePlan,
+  buildLiveForecastReference,
   classifyCongestion,
   computeEventPeakBadge,
-  computeLiveCalibration,
   type CongestionStatus,
   evaluateDelayedDepartureFee,
   findPeakPoint,
   formatRemainingSpots,
 } from '../domain/congestion';
 import { FEE_POLICIES } from '../domain/parkingFee';
+import { DYNAMIC_DUO_FIELD_VALIDATION, type FieldValidationSnapshot } from '../domain/fieldValidation';
 import type { LiveParkingState } from '../hooks/useLiveParking';
 import type { ParkDatasetsState } from '../hooks/useParkDatasets';
 import { ZONE_PICKER_OPTIONS, type MemoPrefill } from '../hooks/useParkingMemo';
@@ -77,6 +78,22 @@ export default function CongestionPlanner({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [urlPlanApplied, setUrlPlanApplied] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [fieldValidation, setFieldValidation] = useState<FieldValidationSnapshot>(DYNAMIC_DUO_FIELD_VALIDATION);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${import.meta.env.BASE_URL}data/field-validation.json`, { signal: controller.signal })
+      .then(res => (res.ok ? res.json() : null))
+      .then((payload: Partial<FieldValidationSnapshot> | null) => {
+        if (payload && Array.isArray(payload.rows) && payload.rows.length > 0 && typeof payload.exitSummary === 'string') {
+          setFieldValidation(payload as FieldValidationSnapshot);
+        }
+      })
+      .catch(() => {
+        // Keep static fallback snapshot when offline or file unavailable
+      });
+    return () => controller.abort();
+  }, []);
 
   // Apply URL deep-link parameters once when schedule is ready (or immediately if no eventId)
   useEffect(() => {
@@ -288,9 +305,9 @@ export default function CongestionPlanner({
 
   const currentHour = koreaHour();
   const todayChartPoint = date === today ? chart.find(item => item.hour === currentHour) : undefined;
-  const liveCalibration =
+  const liveReference =
     date === today && live.reading && todayChartPoint && todayChartPoint.cars !== null
-      ? computeLiveCalibration(live.reading.cars, todayChartPoint.cars)
+      ? buildLiveForecastReference(live.reading.cars, todayChartPoint.cars)
       : null;
 
   function handleSelectEvent(id: string) {
@@ -436,12 +453,17 @@ export default function CongestionPlanner({
         onSelectShowtime={handleSelectShowtime}
       />
 
-      {liveCalibration && live.reading && (
-        <div className={`live-calibration-bar ${liveCalibration.status}`} role="region" aria-label="실시간 현황 대비 오늘 예측 보정">
+      {liveReference && live.reading && (
+        <div className="live-calibration-bar" role="region" aria-label="실시간 3개문과 공원 전체 예측 병행 참고">
           <span className="live-calibration-dot" aria-hidden="true" />
           <span>
-            <strong>실시간 현황 대조 ({hourLabel(currentHour)}):</strong> {liveCalibration.label}
-            {' '}(3개 출입문 실시간 {formatNumber(live.reading.cars)}/{formatNumber(CAPACITY.liveThreeGates)}대 · 전체 환산 약 {formatNumber(liveCalibration.estimatedParkCars)}대)
+            <strong>실시간 3개문 (2,200면):</strong>{' '}
+            {formatNumber(liveReference.liveCars)}대 ({liveReference.liveStatus.label} · {formatClock(live.reading.checkedAt)} 조회)
+            {' · '}
+            <strong>공원 전체 예측 ({hourLabel(currentHour)} · 2,800면):</strong>{' '}
+            약 {formatNumber(liveReference.predictedParkCars)}대 ({liveReference.predictedStatus.label})
+            {visitPeak ? ` · 최대 혼잡 ${visitPeak.time}` : ''}
+            {' '}({liveReference.scopeNotice})
           </span>
         </div>
       )}
@@ -573,6 +595,52 @@ export default function CongestionPlanner({
         venueName={venue?.name ?? manualVenue}
         hasEvent={hasEvent}
       />
+
+      <section className="panel field-validation-panel" aria-label="2026-11-28 다이나믹 듀오 콘서트 현장 실측 비교">
+        <div className="field-validation-head">
+          <div>
+            <h2>현장 실측 vs 예측 비교 · {fieldValidation.date}</h2>
+            <p className="muted">{fieldValidation.eventTitle}</p>
+          </div>
+          <span className="qg-model-tag">{fieldValidation.sampleWindow}</span>
+        </div>
+
+        <div className="field-table-wrap">
+          <table className="field-validation-table">
+            <thead>
+              <tr>
+                <th>시간대</th>
+                <th>3개문 실측 평균 (2,200면)</th>
+                <th>실측 점유율</th>
+                <th>전체 예측 (2,800면)</th>
+                <th>예측 점유율</th>
+                <th>표본</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fieldValidation.rows.map(row => (
+                <tr key={row.hourLabel}>
+                  <td>
+                    {row.hourLabel}
+                    <span className="field-phase-tag" data-phase={row.phase}>{row.phase}</span>
+                  </td>
+                  <td>{formatNumber(row.liveAvgCars)}대</td>
+                  <td>{row.liveAvgCars > CAPACITY.liveThreeGates ? '기준 면수 초과' : `${row.liveRatioPct}%`}</td>
+                  <td>{formatNumber(row.predictedParkCars)}대</td>
+                  <td>{row.predictedRatioPct}%</td>
+                  <td>{row.samples}건</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <ul className="field-takeaways">
+          <li><strong>시간대 흐름:</strong> {fieldValidation.trendSummary}</li>
+          <li><strong>혼잡 수준:</strong> {fieldValidation.levelSummary}</li>
+          <li><strong>출차 구간 (20~23시):</strong> {fieldValidation.exitSummary}</li>
+        </ul>
+      </section>
 
       <ModelValidationPanel model={model} />
     </div>

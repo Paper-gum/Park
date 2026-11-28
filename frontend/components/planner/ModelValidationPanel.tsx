@@ -43,10 +43,11 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
 
       {quality && (
         <p>
-          <strong>직접 데이터를 열어보며 정제한 기준:</strong> 원본 CSV {formatNumber(quality.rawRows)}건({quality.rawDays}일)을 월별로 그려보니
-          8~9월 수치가 평소 1/4로 줄어든 부분집계 구간({quality.breakdown.outageRegime}일), 하루 몇 시간만 찍힌 미집계 일자({quality.breakdown.incomplete}일),
-          월말·전환 경계 이상치({quality.breakdown.boundary}일)가 섞여 있었습니다. 그대로 학습시키면 가을·겨울을 늘 한산하다고 오판해,
-          통계 규칙으로 비정상 {formatNumber(quality.excludedRows)}건을 걸러내고 정상 관측 {formatNumber(quality.cleanRows)}건({quality.cleanDays}일·설/추석 포함)만 반영했습니다.
+          <strong>데이터 정제 기준 (날짜 수동 지정 없음):</strong> 원본 {formatNumber(quality.rawRows)}건({quality.rawDays}일) 중
+          ① 하루 기록 22시간 미만 미집계({quality.breakdown.incomplete}일),
+          ② 8~9월 등 전후 11일 이동 중앙값 900대 미만·일 최대 950대 미만 지속 저집계({quality.breakdown.outageRegime}일),
+          ③ 월말·미집계 경계 이상치({quality.breakdown.boundary}일) 등 비정상 {formatNumber(quality.excludedRows)}건을 자동 규칙으로 제외하고,
+          정상 관측 {formatNumber(quality.cleanRows)}건({quality.cleanDays}일·설/추석 보존)만 반영했습니다.
         </p>
       )}
 
@@ -91,7 +92,7 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
           </div>
           <p className="quality-overflow-summary">
             <strong>공연일 vs 비공연일 실증 (정상 관측 기준):</strong>{' '}
-            공연일 {timeline.concertDays}일 중 만차(2,800면 초과) <strong>{timeline.concertOverflowDays}일</strong> vs 비공연일 {timeline.nonConcertDays}일 중 만차 <strong>{timeline.nonConcertOverflowDays}일</strong>
+            공연일 {timeline.concertDays}일 중 <strong>{timeline.concertOverflowDays}일</strong>은 관측 차량이 2,800대를 초과 (비공연일 {timeline.nonConcertDays}일 중 {timeline.nonConcertOverflowDays}일)
           </p>
         </div>
       )}
@@ -99,17 +100,17 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
       {report && (
         <div className="metrics-grid">
           <div className="metric-box">
-            <span>5-Fold 교차검증 (전체)</span>
-            <strong>MAE {formatNumber(report.cv5.mae ?? 0)}대</strong>
-            <small>
-              기준선 {formatNumber(report.cv5.baselineMae ?? 0)}대 대비 {cvAllImp !== null ? `${cvAllImp.toFixed(1)}% 개선` : '비교'} · 원본 학습 {formatNumber(report.cv5.rawMae ?? 0)}대
-            </small>
-          </div>
-          <div className="metric-box">
             <span>5-Fold 교차검증 (공연 시간대)</span>
             <strong>MAE {formatNumber(report.cv5.eventMae ?? 0)}대</strong>
             <small>
               기준선 {formatNumber(report.cv5.eventBaselineMae ?? 0)}대 대비 {cvEvImp !== null ? `${cvEvImp.toFixed(1)}% 개선` : '비교'} · 원본 학습 {formatNumber(report.cv5.eventRawMae ?? 0)}대
+            </small>
+          </div>
+          <div className="metric-box">
+            <span>5-Fold 교차검증 (전체)</span>
+            <strong>MAE {formatNumber(report.cv5.mae ?? 0)}대</strong>
+            <small>
+              기준선 {formatNumber(report.cv5.baselineMae ?? 0)}대 대비 {cvAllImp !== null ? `${cvAllImp.toFixed(1)}% 개선` : '비교'} · 원본 학습 {formatNumber(report.cv5.rawMae ?? 0)}대
             </small>
           </div>
           <div className="metric-box">
@@ -123,10 +124,10 @@ export function ModelValidationPanel({ model }: ModelValidationPanelProps) {
       )}
 
       <p>
-        <strong>어떻게 검증했나요?</strong> 평가 대상 날짜를 학습에서 완전히 뺀(일자 블록 5-Fold) 방식으로 검증했습니다. 전체 5,926건 기준 3단계 혼잡 등급(여유·보통·혼잡) 일치율은 <strong>86.8%</strong>(항상 ‘여유’라고 답하는 기준선 64.4% 대비 +22.4%p), 혼잡(80%↑) 구간 탐지 정밀도는 <strong>76.1%</strong>·재현율은 <strong>58.1%</strong>입니다.
+        <strong>어떻게 검증했나요?</strong> 평가 대상 날짜를 학습에서 완전히 뺀(일자 블록 5-Fold) 방식으로 검증했습니다. 전체 5,926건 기준 3단계 혼잡 등급(여유·보통·혼잡) 일치율은 <strong>86.8%</strong>(항상 ‘여유’라고 답하는 기준선 64.4% 대비 +22.4%p)이며, 혼잡 경보 100번 중 약 76번이 실제 혼잡(정밀도 <strong>76.1%</strong>), 실제 혼잡 100번 중 약 58번을 감지합니다(재현율 <strong>58.1%</strong>).
       </p>
       <p>
-        <strong>왜 딥러닝 대신 유사 사례 비교를 썼나요?</strong> 관측 데이터가 1년치(정제 후 247일)라 복잡한 블랙박스 모델이나 유료 외부 서버를 쓰는 것보다, 같은 시간대·공연 규모·날씨였던 실제 과거 32일의 가중 중앙값(변동 폭 20~80백분위)을 계산하는 방식이 오차도 낮고(MAE 136대) 서버 유지비 0원으로 계속 운영할 수 있었습니다.
+        <strong>예측 방식:</strong> 관측 데이터가 1년치(정제 후 247일)이므로, 같은 시간대·공연 규모·날씨의 유사도 거리(d)가 가까운 과거 32일에 역제곱 가중치(1/(0.4+d)²)를 적용해 가중 중앙값과 20~80% 변동 범위를 계산합니다. 별도 예측 서버 없이 브라우저에서 바로 동작합니다.
       </p>
       <p>검증 기준 · 정제 후 관측값 대상, 당시 관람객 수·실측 기상 조건 후향 검증 (8~9·11~12월 비정상 구간은 원인 단정 없이 통계 기준으로 제외)</p>
     </details>

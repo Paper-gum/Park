@@ -95,6 +95,7 @@ export interface TransferLotRecommendation {
   readonly savingsVsPark: number;
   readonly corridorMatch: boolean;
   readonly subwayFare: number;
+  readonly passengers: number;
   readonly totalCost: number;
   readonly totalSavingsVsPark: number;
   readonly score: number;
@@ -187,7 +188,7 @@ export function classifyTransferFlow(avgIn: number, avgOut: number, capacity: nu
   const net = Number((avgIn - avgOut).toFixed(1));
   const inflowPct = capacity > 0 ? (avgIn / capacity) * 100 : 0;
   if (net <= -5) {
-    return { label: '출차 우세 · 진입 유리', tone: 'smooth', net };
+    return { label: '출차 > 입차 (순유출)', tone: 'smooth', net };
   }
   if (net <= 10 && inflowPct < 15) {
     return { label: '입·출차 균형', tone: 'normal', net };
@@ -219,6 +220,7 @@ export function recommendTransferLots({
   preferMongchon,
   corridor = 'all',
   includeSubwayFare = false,
+  passengers = 1,
 }: {
   readonly dataset: TransferParkingDataset;
   readonly isWeekendOrHoliday: boolean;
@@ -228,10 +230,12 @@ export function recommendTransferLots({
   readonly preferMongchon: boolean;
   readonly corridor?: TransferCorridor;
   readonly includeSubwayFare?: boolean;
+  readonly passengers?: number;
 }): TransferLotRecommendation[] {
   const hour = Math.min(23, Math.max(0, Math.floor(targetHour)));
+  const safePassengers = Math.max(1, Math.min(4, Math.round(passengers)));
   const parkReferenceFee = estimateOlympicParkSmallFee(visitMinutes);
-  const subwayFare = includeSubwayFare ? SUBWAY_ROUND_TRIP_FARE : 0;
+  const subwayFare = includeSubwayFare ? SUBWAY_ROUND_TRIP_FARE * safePassengers : 0;
 
   const items: TransferLotRecommendation[] = [];
   for (const lot of dataset.lots) {
@@ -273,6 +277,7 @@ export function recommendTransferLots({
       savingsVsPark,
       corridorMatch,
       subwayFare,
+      passengers: safePassengers,
       totalCost,
       totalSavingsVsPark,
       score,

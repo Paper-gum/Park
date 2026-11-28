@@ -12,6 +12,9 @@
     "test": "node --experimental-strip-types scripts/verify-domain.mjs",
     "data:history": "node --env-file=.env.local scripts/sync-data.mjs history",
     "data:events": "node scripts/sync-data.mjs events",
-    "data:transfer": "node --experimental-strip-types scripts/build-transfer-parking.mjs"
+    "data:transfer": "node --experimental-strip-types scripts/build-transfer-parking.mjs",
+    "field:log": "node scripts/log-live-parking.mjs 5",
+    "field:stats": "node --experimental-strip-types scripts/build-field-validation.mjs",
+    "field:auto": "node scripts/log-live-parking.mjs 5 --until=23:10 --auto-stats"
   }
 }

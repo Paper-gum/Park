@@ -28,6 +28,8 @@ export interface QuickDecisionInput {
   readonly zoneId: string;
   readonly corridor: TransferCorridor;
   readonly stayHours?: number;
+  readonly passengers?: number;
+  readonly includeSubwayFare?: boolean;
   // 'now' mode inputs
   readonly liveCars: number | null;
   readonly liveStatus?: 'loading' | 'live' | 'error';
@@ -43,6 +45,42 @@ export interface QuickDecisionInput {
   readonly chart: readonly HourlyChartPoint[];
   // transfer dataset
   readonly transferDataset: TransferParkingDataset | null;
+}
+
+export interface ArrivalChoiceComparison {
+  readonly oneHourBefore: {
+    readonly time: string;
+    readonly cars: number;
+    readonly available: number;
+    readonly badge: CongestionStatus;
+    readonly stayHours: number;
+    readonly parkingFee: number;
+  };
+  readonly threeHoursBefore: {
+    readonly time: string;
+    readonly cars: number;
+    readonly available: number;
+    readonly badge: CongestionStatus;
+    readonly stayHours: number;
+    readonly parkingFee: number;
+    readonly fewerCarsVsOneHour: number;
+    readonly moreSpotsVsOneHour: number;
+    readonly extraFeeVsOneHour: number;
+    readonly alreadyCappedAtExit: boolean;
+  };
+  readonly transfer: {
+    readonly lotName: string;
+    readonly capacity: number;
+    readonly routeLabel: string;
+    readonly flowLabel: string;
+    readonly discountCondition: string;
+    readonly transitDiscountApplied: boolean;
+    readonly parkingFee: number;
+    readonly subwayFare: number;
+    readonly totalCost: number;
+    readonly totalSavingsVsPark: number;
+    readonly passengers: number;
+  } | null;
 }
 
 export interface QuickDecisionSummary {
@@ -65,6 +103,7 @@ export interface QuickDecisionSummary {
     readonly navQuery: string;
   };
   readonly topTransfer: TransferLotRecommendation | null;
+  readonly choiceComparison: ArrivalChoiceComparison | null;
   readonly feeSummary: {
     readonly stayHours: number;
     readonly smallRegularFee: number;
@@ -222,6 +261,8 @@ export function buildQuickDecision(input: QuickDecisionInput): QuickDecisionSumm
     verdictHeadline = `${gate.name}으로 진입해 ${zone.code} 주차장(${zone.walkNote.split(' · ')[0]})에 바로 대시는 걸 추천해요`;
   }
 
+  const passengers = Math.max(1, Math.min(4, Math.round(input.passengers ?? 1)));
+  const includeSubwayFare = input.includeSubwayFare ?? true;
   const venueMatch = matchVenue(zone.plannerVenue);
   const backupNote = venueMatch && !zone.isGeneralVisit ? venueMatch.alternate : zone.backup;
 
@@ -235,12 +276,86 @@ export function buildQuickDecision(input: QuickDecisionInput): QuickDecisionSumm
         applyTransitDiscount: true,
         preferMongchon,
         corridor: input.corridor,
-        includeSubwayFare: false,
+        includeSubwayFare,
+        passengers,
       })
     : [];
 
   const smallRegularFee = estimateOlympicParkSmallFee(stayHours * 60);
   const smallDiscountFee = Math.round(smallRegularFee * 0.5);
+  const topTransfer = transferRecs[0] ?? null;
+
+  let choiceComparison: ArrivalChoiceComparison | null = null;
+  if (input.mode === 'upcoming' && input.hasEvent && input.startHour < input.endHour && input.chart.length > 0) {
+    const arrivalPlan = buildArrivalPlan(input.chart, input.visitDate, input.startHour, 0);
+    const oneHourOpt =
+      arrivalPlan.options.find(item => item.offset === 1) ??
+      arrivalPlan.options[arrivalPlan.options.length - 1] ??
+      null;
+    const threeHourOpt =
+      arrivalPlan.options.find(item => item.offset === 3) ??
+      arrivalPlan.options[0] ??
+      null;
+
+    if (oneHourOpt && threeHourOpt) {
+      const oneHourStayHours = Math.max(1, input.endHour - (input.startHour - oneHourOpt.offset));
+      const threeHourStayHours = Math.max(1, input.endHour - (input.startHour - threeHourOpt.offset));
+      const oneHourFee = estimateOlympicParkSmallFee(oneHourStayHours * 60);
+      const threeHourFee = estimateOlympicParkSmallFee(threeHourStayHours * 60);
+      const departurePlan = buildDeparturePlan(input.chart, input.endHour);
+      const exitFeeImpact =
+        departurePlan.options.length >= 2 && departurePlan.best && departurePlan.best.offset > 0
+          ? evaluateDelayedDepartureFee({
+              date: input.visitDate,
+              entryTime: threeHourOpt.time,
+              immediateOption: departurePlan.options[0],
+              delayedOption: departurePlan.best,
+              vehicle: 'small',
+              halfDiscount: false,
+            })
+          : null;
+
+      choiceComparison = {
+        oneHourBefore: {
+          time: oneHourOpt.time,
+          cars: oneHourOpt.cars,
+          available: oneHourOpt.available,
+          badge: classifyCongestion(oneHourOpt.cars, CAPACITY.parkTotal),
+          stayHours: oneHourStayHours,
+          parkingFee: oneHourFee,
+        },
+        threeHoursBefore: {
+          time: threeHourOpt.time,
+          cars: threeHourOpt.cars,
+          available: threeHourOpt.available,
+          badge: classifyCongestion(threeHourOpt.cars, CAPACITY.parkTotal),
+          stayHours: threeHourStayHours,
+          parkingFee: threeHourFee,
+          fewerCarsVsOneHour: Math.max(0, oneHourOpt.cars - threeHourOpt.cars),
+          moreSpotsVsOneHour: Math.max(0, threeHourOpt.available - oneHourOpt.available),
+          extraFeeVsOneHour: Math.max(0, threeHourFee - oneHourFee),
+          alreadyCappedAtExit: Boolean(exitFeeImpact?.alreadyCapped) || threeHourFee >= 20_000,
+        },
+        transfer: topTransfer
+          ? {
+              lotName: topTransfer.lot.name,
+              capacity: topTransfer.lot.capacity,
+              routeLabel: `${topTransfer.route.station} ${topTransfer.route.stops}정거장 (${topTransfer.route.rideMinutes}분)`,
+              flowLabel: topTransfer.flow.label,
+              discountCondition: topTransfer.meta.transitDiscountEligible
+                ? '하차 30분 내 동일 교통카드 환승 50% 할인'
+                : '1급지 공영주차장(환승할인 제외)',
+              transitDiscountApplied: topTransfer.fee.discountApplied,
+              parkingFee: topTransfer.fee.finalFee,
+              subwayFare: topTransfer.subwayFare,
+              totalCost: topTransfer.totalCost,
+              totalSavingsVsPark: topTransfer.totalSavingsVsPark,
+              passengers: topTransfer.passengers,
+            }
+          : null,
+      };
+    }
+  }
 
   return {
     zone,
@@ -261,7 +376,8 @@ export function buildQuickDecision(input: QuickDecisionInput): QuickDecisionSumm
       highlightBackup: isCrowded && !zone.isGeneralVisit,
       navQuery: buildNavQueryForZone(zone, gate),
     },
-    topTransfer: transferRecs[0] ?? null,
+    topTransfer,
+    choiceComparison,
     feeSummary: {
       stayHours,
       smallRegularFee,

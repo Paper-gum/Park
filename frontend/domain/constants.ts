@@ -110,7 +110,7 @@ export const PARKING_ZONES: readonly ParkingZone[] = Object.freeze([
   {
     id: 'P5', code: 'P5', title: 'P5 주차장 (KSPO DOME 앞)', gateIndex: 0, type: '지상 주차장',
     nearby: 'KSPO DOME · 벨로드롬', walkNote: 'KSPO DOME 도보 약 1분',
-    tip: '대형 콘서트 시 가장 먼저 만차가 되는 핵심 구역입니다. 공연 2~3시간 전 입차를 권장합니다.',
+    tip: 'P5는 KSPO DOME까지 도보 약 1분입니다. 현재 빈자리는 구역별로 확인하기 어렵습니다.',
     backup: '만차 시 동2문 진입 → P1B·P2·P3 구역 분산 주차', plannerVenue: 'KSPO DOME', x: 672, y: 234,
   },
   {

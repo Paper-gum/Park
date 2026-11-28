@@ -1,5 +1,7 @@
-const LIVE_PARKING_UPSTREAM =
+const DEFAULT_LIVE_PARKING_UPSTREAM =
   'https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504';
+const LIVE_PARKING_UPSTREAM =
+  process.env.KSPO_LIVE_PARKING_URL || DEFAULT_LIVE_PARKING_UPSTREAM;
 
 export default async function handler(_req, res) {
   try {

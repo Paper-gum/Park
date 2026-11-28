@@ -116,6 +116,40 @@ export function findPeakPoint(
   );
 }
 
+export interface FastestSurgeWindow {
+  readonly fromHour: number;
+  readonly toHour: number;
+  readonly fromTime: string;
+  readonly toTime: string;
+  readonly fromCars: number;
+  readonly toCars: number;
+  readonly deltaCars: number;
+}
+
+export function findFastestSurgeWindow(chart: readonly HourlyChartPoint[]): FastestSurgeWindow | null {
+  let best: FastestSurgeWindow | null = null;
+  for (let i = 1; i < chart.length; i++) {
+    const prev = chart[i - 1];
+    const curr = chart[i];
+    if (curr.hour < 7 || curr.hour > 22) continue;
+    if (prev.cars === null || curr.cars === null) continue;
+    const deltaCars = curr.cars - prev.cars;
+    if (deltaCars <= 0) continue;
+    if (!best || deltaCars > best.deltaCars) {
+      best = {
+        fromHour: prev.hour,
+        toHour: curr.hour,
+        fromTime: prev.time,
+        toTime: curr.time,
+        fromCars: prev.cars,
+        toCars: curr.cars,
+        deltaCars,
+      };
+    }
+  }
+  return best;
+}
+
 export interface DepartureFeeImpact {
   readonly entryTime: string;
   readonly immediateTime: string;
@@ -169,55 +203,30 @@ export function evaluateDelayedDepartureFee({
   };
 }
 
-export interface LiveCalibrationResult {
-  readonly liveRatioPct: number;
-  readonly predictedRatioPct: number;
-  readonly ratioDeltaPct: number;
-  readonly estimatedParkCars: number;
-  readonly carDelta: number;
-  readonly status: 'higher' | 'lower' | 'aligned';
-  readonly label: string;
+export interface LiveForecastReference {
+  readonly liveCars: number;
+  readonly liveCapacity: number;
+  readonly liveStatus: CongestionStatus;
+  readonly predictedParkCars: number;
+  readonly parkCapacity: number;
+  readonly predictedStatus: CongestionStatus;
+  readonly scopeNotice: string;
 }
 
-export function computeLiveCalibration(liveCars: number, predictedParkCars: number): LiveCalibrationResult {
-  const liveRatio = Math.max(0, liveCars / CAPACITY.liveThreeGates);
-  const predictedRatio = Math.max(0, predictedParkCars / CAPACITY.parkTotal);
-  const liveRatioPct = Math.round(liveRatio * 100);
-  const predictedRatioPct = Math.round(predictedRatio * 100);
-  const ratioDeltaPct = liveRatioPct - predictedRatioPct;
-  const estimatedParkCars = Math.round(liveRatio * CAPACITY.parkTotal);
-  const carDelta = estimatedParkCars - predictedParkCars;
-
-  if (ratioDeltaPct >= 8) {
-    return {
-      liveRatioPct,
-      predictedRatioPct,
-      ratioDeltaPct,
-      estimatedParkCars,
-      carDelta,
-      status: 'higher',
-      label: `실시간 점유율 ${liveRatioPct}%로 오늘 예측(${predictedRatioPct}%)보다 +${ratioDeltaPct}%p 더 혼잡해요`,
-    };
-  }
-  if (ratioDeltaPct <= -8) {
-    return {
-      liveRatioPct,
-      predictedRatioPct,
-      ratioDeltaPct,
-      estimatedParkCars,
-      carDelta,
-      status: 'lower',
-      label: `실시간 점유율 ${liveRatioPct}%로 오늘 예측(${predictedRatioPct}%)보다 ${ratioDeltaPct}%p 더 여유로워요`,
-    };
-  }
+export function buildLiveForecastReference(
+  liveCars: number,
+  predictedParkCars: number,
+): LiveForecastReference {
+  const safeLiveCars = Math.max(0, Math.round(liveCars));
+  const safePredicted = Math.max(0, Math.round(predictedParkCars));
   return {
-    liveRatioPct,
-    predictedRatioPct,
-    ratioDeltaPct,
-    estimatedParkCars,
-    carDelta,
-    status: 'aligned',
-    label: `실시간 점유율 ${liveRatioPct}%로 오늘 예측(${predictedRatioPct}%)과 유사한 흐름이에요`,
+    liveCars: safeLiveCars,
+    liveCapacity: CAPACITY.liveThreeGates,
+    liveStatus: classifyCongestion(safeLiveCars, CAPACITY.liveThreeGates),
+    predictedParkCars: safePredicted,
+    parkCapacity: CAPACITY.parkTotal,
+    predictedStatus: classifyCongestion(safePredicted, CAPACITY.parkTotal),
+    scopeNotice: '집계 범위가 달라(3개문 2,200면 vs 전체 2,800면) 단순 차감 없이 병행 참고',
   };
 }
 
